@@ -1,0 +1,23 @@
+[package]
+name = "pumpkin-mod"
+version = "0.2.2+26.3-26.60"
+description = "Zip mods for Pumpkin/Melon: manifest, rustc of source or prebuilt libs, C ABI intake."
+edition = "2024"
+rust-version = "1.97"
+license = "GPL-3.0"
+
+[dependencies]
+flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend"] }
+hex = { version = "0.4", default-features = false, features = ["std"] }
+libloading = { version = "0.9", default-features = false, features = ["std"] }
+pumpkin-data = { git = "https://github.com/zinedinp/Pumpkin", branch = "mod-zip" }
+serde = { version = "1.0", default-features = false, features = ["derive", "std"] }
+serde_json = { version = "1.0", default-features = false, features = ["std"] }
+sha2 = { version = "0.11", default-features = false, features = ["oid"] }
+thiserror = { version = "2.0", default-features = false }
+toml = { version = "1.2", default-features = false, features = ["parse", "display", "serde"] }
+tracing = { version = "0.1.44", default-features = false, features = ["std", "attributes"] }
+zip = { version = "9.5", default-features = false, features = ["deflate-flate2"] }
+
+[dev-dependencies]
+tempfile = { version = "3.27.0", default-features = false }
