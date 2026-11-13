@@ -895,7 +895,7 @@ dependencies = [
 [[package]]
 name = "pumpkin-codecs"
 version = "0.2.2+26.3-26.60"
-source = "git+https://github.com/zinedinp/Pumpkin?branch=mod-zip#3918135686bc03339b3ccaa581cb2e6534963b88"
+source = "git+https://github.com/zinedinp/Pumpkin?branch=mod-zip#6fa7dbbda8fe412a9b48dd667aa30d404843fdf5"
 dependencies = [
  "serde_json",
  "tracing",
@@ -904,7 +904,7 @@ dependencies = [
 [[package]]
 name = "pumpkin-data"
 version = "0.2.2+26.3-26.60"
-source = "git+https://github.com/zinedinp/Pumpkin?branch=mod-zip#3918135686bc03339b3ccaa581cb2e6534963b88"
+source = "git+https://github.com/zinedinp/Pumpkin?branch=mod-zip#6fa7dbbda8fe412a9b48dd667aa30d404843fdf5"
 dependencies = [
  "crc32c",
  "flate2",
@@ -940,7 +940,7 @@ dependencies = [
 [[package]]
 name = "pumpkin-nbt"
 version = "0.2.2+26.3-26.60"
-source = "git+https://github.com/zinedinp/Pumpkin?branch=mod-zip#3918135686bc03339b3ccaa581cb2e6534963b88"
+source = "git+https://github.com/zinedinp/Pumpkin?branch=mod-zip#6fa7dbbda8fe412a9b48dd667aa30d404843fdf5"
 dependencies = [
  "bytes",
  "flate2",
@@ -953,7 +953,7 @@ dependencies = [
 [[package]]
 name = "pumpkin-util"
 version = "0.2.2+26.3-26.60"
-source = "git+https://github.com/zinedinp/Pumpkin?branch=mod-zip#3918135686bc03339b3ccaa581cb2e6534963b88"
+source = "git+https://github.com/zinedinp/Pumpkin?branch=mod-zip#6fa7dbbda8fe412a9b48dd667aa30d404843fdf5"
 dependencies = [
  "bytes",
  "colored",
