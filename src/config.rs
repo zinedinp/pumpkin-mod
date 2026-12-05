@@ -588,6 +588,11 @@ impl OptionSpec {
         })
     }
 
+    /// [`Self::check`] for a value a screen made.
+    pub fn check_value(&self, value: &Value) -> Result<Value, String> {
+        self.check(&value.to_toml())
+    }
+
     /// `value` as this option takes it, or why not. Numbers outside the
     /// limits are refused, not clamped: a hand-edited file says so.
     pub fn check(&self, value: &toml::Value) -> Result<Value, String> {
@@ -910,6 +915,10 @@ name = "config.hello.note"
         let (read, problems) = s.read_values(&text);
         assert_eq!(read, values);
         assert!(problems.is_empty(), "{problems:?}");
+
+        let glow = s.option("glow").unwrap();
+        assert_eq!(glow.check_value(&Value::Int(15)), Ok(Value::Int(15)));
+        assert!(glow.check_value(&Value::Int(16)).is_err());
 
         let (read, problems) = s.read_values("glow = 99\nmode = \"silent\"\nextra = 1\nhardness = 2\n");
         assert_eq!(read["glow"], Value::Int(0));

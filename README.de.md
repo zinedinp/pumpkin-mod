@@ -158,8 +158,8 @@ Ein offizielles Web-Portal, eingebaut in den Launcher, bietet verifizierte Mods 
 | Abhängigkeitsprüfung, Start bricht bei Problemen ab | ✅ Server und integrierter Server | Launcher-Pop-up vor dem Start |
 | Datapack-Stufe | JSON-Blöcke, Items (Waffen, zweihändig) und Kreativ-Tabs | `data/` als Datapack `mod/<id>`, mehr Daten-Schnittstellen |
 | Assets | ✅ Resource-Pack des Mods | |
-| Config | Schema und Werte-Datei | Config-Screen in Melon und im Launcher, Werte für Mod-Code |
-| Mods-Screen | | Liste, Details und Config in Melon und im Launcher |
+| Config | Schema, Werte-Datei, Config-Screen in Melon | Config-Screen im Launcher, Werte für Mod-Code |
+| Mods-Screen | Melon: Liste, Details, Config (Titel- und Pausemenü) | im Launcher |
 | WASM-Stufe | Server-Module laufen als Pumpkin-Plugins, eins pro Modul (Zwischenstand) | Bundle-Lader auf Client und Server, WIT-Host-API, Grenzen für Fuel/Epoch/Speicher |
 | Native Stufe | C-ABI, Bau mit `rustc` und Cache, vorgebaut pro Ziel | Warnung und Zustimmung mit Berechtigungen, Anleitung |
 | Berechtigungen | deklariert und geprüft | durchgesetzt für WASM, angezeigt für Native |
