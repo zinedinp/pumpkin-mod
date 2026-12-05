@@ -160,7 +160,7 @@ fn mod_zips(mods_dir: &Path) -> Result<Vec<PathBuf>, ModError> {
     Ok(zips)
 }
 
-fn load_state(game_dir: &Path) -> Result<ModsState, ModError> {
+pub(crate) fn load_state(game_dir: &Path) -> Result<ModsState, ModError> {
     let path = game_dir.join("mods.json");
     if !path.is_file() {
         return Ok(ModsState::default());

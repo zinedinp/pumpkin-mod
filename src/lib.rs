@@ -8,6 +8,7 @@ pub mod cabi;
 pub mod config;
 pub mod deps;
 pub mod error;
+pub mod installed;
 pub mod manifest;
 pub mod pack;
 pub mod prepare;
@@ -20,6 +21,7 @@ pub use cabi::{
     RegisteredBlock, load_native, registered_blocks,
 };
 pub use error::ModError;
+pub use installed::{InstalledMod, installed_mods};
 pub use config::{CONFIG_SCHEMA, ConfigError, ConfigSchema, values_path};
 pub use deps::Problem;
 pub use manifest::{
