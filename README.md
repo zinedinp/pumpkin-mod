@@ -4,7 +4,7 @@
 
 Zip mods for [Melon](https://github.com/zinedinp/Melon-Client) and its Pumpkin server: the `melon-mod.toml` manifest, dependency checks, building native source with `rustc` or picking prebuilt libraries, and the C ABI native mods are loaded through.
 
-[Deutsch](README.de.md) · [Example mod](https://github.com/zinedinp/pumpkin-melon-mod-example)
+[Deutsch](README.de.md) · [Example mod](https://github.com/zinedinp/pumpkin-melon-mod-example) · [Docs](docs/README.md): add a block, an item, a weapon, a config
 
 ## Philosophy
 
@@ -27,8 +27,9 @@ A mod is one archive. Zip is the format today; other archive formats may follow.
 hello.zip
 ├── melon-mod.toml          what the mod is, provides, may do, needs (see below)
 ├── icon.png                optional, shown in the launcher and the mod portal
+├── config.toml             optional, the mod's options; the host draws the config screen
 ├── assets/<namespace>/     models, textures, sounds, lang: a resource pack
-├── data/<namespace>/       a datapack, plus the host's data interfaces (blocks, creative tabs)
+├── data/<namespace>/       a datapack, plus the host's data interfaces (blocks, items, creative tabs)
 ├── wasm/
 │   ├── client/<name>.wasm  client modules of the bundle (or <name>/ as a crate to build)
 │   └── server/<name>.wasm  server modules of the bundle
@@ -42,7 +43,7 @@ Every part is optional, but the manifest must declare what is there, and the hos
 
 ### Datapack
 
-`data/` becomes the datapack `mod/<id>` (planned; today the host reads its own interfaces from it). Where vanilla datapacks stop, the host offers data interfaces of its own: today blocks (`data/<ns>/blocks/*.json`) and creative tabs (`data/<ns>/creative_tab.json`). New interfaces are added to the host as mods need them.
+`data/` becomes the datapack `mod/<id>` (planned; today the host reads its own interfaces from it). Where vanilla datapacks stop, the host offers data interfaces of its own: today blocks (`data/<ns>/blocks/*.json`), items (`data/<ns>/items/*.json`) and creative tabs (`data/<ns>/creative_tab.json`). The [docs](docs/README.md) show each. New interfaces are added to the host as mods need them.
 
 ### WASM
 
@@ -96,6 +97,7 @@ permissions = ["fs.write.data"]
 [provides]
 assets = true                   # assets/
 datapack = true                 # data/
+config = true                   # config.toml, see docs/config.md
 
 [provides.wasm]                 # the bundle's modules: wasm/<side>/<name>.wasm
 client = ["hud"]
@@ -121,7 +123,7 @@ original = "https://…"          # required for port and cleanroom: the mod thi
 Rules the host checks:
 
 - Unknown fields are errors, so typos do not pass silently.
-- `api` must be one the host offers. It also sets the oldest `rustc` that builds the mod's native source: API 1 needs rustc 1.97 or newer.
+- `api` must be one the host offers. It also sets the oldest `rustc` that builds the mod's native source: API 1 needs rustc 1.100.1 or newer.
 - WASM modules only on a side the mod runs on. `source = false` needs at least one prebuilt target. Prebuilt targets are `linux-x64`, `linux-arm64`, `windows-x64`, `macos-arm64`, `macos-x64` or their full triples.
 - `[origin]` is required. Ports and cleanroom implementations link the original.
 - The old flat format (`id = …` at the top) is refused with a pointer here.
@@ -154,8 +156,10 @@ An official web portal, built into the launcher, serves verified mods. Downloads
 | --- | --- | --- |
 | Manifest schema, validation | ✅ | |
 | Dependency check, start stops on problems | ✅ server and integrated server | launcher pop-up before launch |
-| Datapack tier | JSON blocks and creative tabs | `data/` as datapack `mod/<id>`, more data interfaces |
+| Datapack tier | JSON blocks, items (weapons, two-handed) and creative tabs | `data/` as datapack `mod/<id>`, more data interfaces |
 | Assets | ✅ resource pack of the mod | |
+| Config | schema and values file | config screen in Melon and the launcher, values for mod code |
+| Mods screen | | list, details and config in Melon and the launcher |
 | WASM tier | server modules run as Pumpkin plugins, one per module (interim) | bundle loader on client and server, WIT host API, fuel/epoch/memory limits |
 | Native tier | C ABI, `rustc` build and cache, prebuilt per target | warning and consent with permissions, guidance |
 | Permissions | declared and validated | enforced for WASM, shown for native |

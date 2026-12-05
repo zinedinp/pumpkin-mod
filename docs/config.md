@@ -1,0 +1,105 @@
+# Config
+
+> Early alpha: the schema is in place; the screens that show it are not built yet.
+
+A mod describes its options in `config.toml`; the host draws the config screen from it, in the launcher and in game, and stores the values. A mod writes no UI code, and every mod's config looks and works the same.
+
+The model follows [YetAnotherConfigLib](https://github.com/isXander/YetAnotherConfigLib): categories as tabs, groups that fold, typed options with controls, descriptions with images, and when a change takes effect.
+
+## Files
+
+```text
+melon-mod.toml          [provides] config = true
+config.toml             the schema, in the zip
+config/<id>.toml        the values, in the game or server folder (written by the host)
+```
+
+## The schema
+
+```toml
+[[category]]
+id = "general"
+name = "config.hello.general"          # a translation key, or plain text
+tooltip = "config.hello.general.tooltip"
+
+[[category.option]]                    # options outside a group come first
+id = "enabled"
+type = "bool"
+default = true
+control = "on_off"
+
+[[category.group]]
+id = "frame"
+name = "config.hello.frame"
+description = "config.hello.frame.description"
+collapsed = false
+
+[[category.group.option]]
+id = "hardness"
+name = "config.hello.hardness"
+description = "config.hello.hardness.description"
+image = "config/hardness.png"
+type = "float"
+min = 0.5
+max = 50
+default = 5
+step = 0.5
+side = "server"
+apply = "world"
+enabled_if = "enabled"
+```
+
+Ids are 1-64 of `a-z`, `0-9`, `_` and `-`, and unique in the mod: an option's id is its key in `config/<id>.toml`.
+
+## Fields of every option
+
+| Field | Effect |
+| --- | --- |
+| `id`, `type` | Required. |
+| `name` | Translation key or text. Default: the id. |
+| `description` | Shown beside the option. |
+| `image` | A PNG in the zip, shown with the description. |
+| `side` | `client`, `server` or `both` (default): who reads it. |
+| `apply` | When a change takes effect: `instant` (default), `chunks`, `assets`, `world` or `restart`. The screen says so. |
+| `enabled_if` | The id of a bool option; editable only while it is on. |
+
+## Types
+
+| `type` | Fields | Controls |
+| --- | --- | --- |
+| `bool` | `default` | `tickbox` (default), `yes_no`, `on_off`, `true_false` |
+| `int` | `min`, `max` (required), `default` (min), `step` (1) | `slider` (default), `field` |
+| `float` | `min`, `max` (required), `default` (min), `step` (0: any) | `slider` (default), `field` |
+| `text` | `default`, `max_length` | |
+| `choice` | `values` (required), `default` (first) | `cycle` (default), `dropdown` |
+| `color` | `default` (`#rrggbb`), `alpha` (then `#aarrggbb`) | |
+| `key` | `default` (`key.keyboard.g`, `key.mouse.left`); client only | |
+| `list` | `entry` (`text`, `int`, `float`), `default`, `min_entries`, `max_entries` | |
+| `label` | none: a line of text between options | |
+
+A field that does not fit the type, such as `min` on a bool, is an error, so typos show up when the mod is packed.
+
+## The values
+
+The host writes `config/<id>.toml` with each option's name as a comment:
+
+```toml
+# config.hello.hardness
+hardness = 7.5
+```
+
+A value that does not fit, such as a number out of range or an unknown choice, keeps its default; the host names it instead of silently clamping it. Unknown keys are left out.
+
+## Status
+
+| Part | State |
+| --- | --- |
+| Schema, checked when packing and loading | Done |
+| Reading and writing `config/<id>.toml` | Done (`pumpkin_mod::config`) |
+| Config screen in Melon (from the Mods screen) | Planned |
+| Config screen in the launcher | Planned |
+| Mods reading their values (data, WASM, native) | Planned |
+
+## See also
+
+- [The manifest](../README.md#melon-modtoml): `[provides] config`.

@@ -230,6 +230,9 @@ pub struct Provides {
     /// `data/`: a datapack, plus the host's data interfaces (blocks, tabs).
     #[serde(default)]
     pub datapack: bool,
+    /// `config.toml`: options the host draws a config screen for.
+    #[serde(default)]
+    pub config: bool,
     #[serde(default)]
     pub wasm: WasmModules,
     #[serde(default)]

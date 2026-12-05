@@ -136,9 +136,10 @@ pub fn is_wasm(triple: &str) -> bool {
     triple.starts_with("wasm32")
 }
 
-/// The oldest rustc per host API (`[mod] api`): the version that API's
-/// definitions (this crate) build with.
-const API_RUSTC: [(u32, semver::Version); 1] = [(1, semver::Version::new(1, 97, 0))];
+/// The oldest rustc per host API (`[mod] api`) that mod source must build
+/// with. Separate from this crate's own `rust-version`, which follows the
+/// hosts' toolchains.
+const API_RUSTC: [(u32, semver::Version); 1] = [(1, semver::Version::new(1, 100, 1))];
 
 /// The oldest rustc that builds a mod written for `api`.
 #[must_use]

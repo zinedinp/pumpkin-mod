@@ -384,6 +384,20 @@ pub(crate) fn content_issues(manifest: &Manifest, dir: &Path) -> Vec<String> {
             _ => {}
         }
     }
+    let schema = dir.join(crate::config::CONFIG_SCHEMA);
+    match (provides.config, schema.is_file()) {
+        (true, false) => issues.push("[provides] config is set, but config.toml is missing".into()),
+        (false, true) => issues.push("config.toml is there, but [provides] config is not set".into()),
+        (true, true) => {
+            let parsed = std::fs::read_to_string(&schema)
+                .map_err(|e| e.to_string())
+                .and_then(|text| crate::config::ConfigSchema::parse(&text).map_err(|e| e.to_string()));
+            if let Err(e) = parsed {
+                issues.push(e);
+            }
+        }
+        (false, false) => {}
+    }
     if let Some(icon) = &manifest.info.icon
         && !dir.join(icon).is_file()
     {

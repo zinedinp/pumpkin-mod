@@ -4,7 +4,7 @@
 
 Zip-Mods für [Melon](https://github.com/zinedinp/Melon-Client) und seinen Pumpkin-Server: das Manifest `melon-mod.toml`, die Prüfung der Abhängigkeiten, das Bauen von nativem Quellcode mit `rustc` bzw. die Wahl vorgebauter Bibliotheken, und die C-ABI, über die native Mods geladen werden.
 
-[English](README.md) · [Beispiel-Mod](https://github.com/zinedinp/pumpkin-melon-mod-example)
+[English](README.md) · [Beispiel-Mod](https://github.com/zinedinp/pumpkin-melon-mod-example) · [Docs](docs/README.md) (Englisch): Block, Item, Waffe, Config hinzufügen
 
 ## Philosophie
 
@@ -27,8 +27,9 @@ Ein Mod ist ein Archiv. Heute ist das Format Zip; andere Archivformate können f
 hello.zip
 ├── melon-mod.toml          was der Mod ist, bietet, darf und braucht (siehe unten)
 ├── icon.png                optional, angezeigt im Launcher und im Mod-Portal
+├── config.toml             optional, die Optionen des Mods; der Host zeichnet den Config-Screen
 ├── assets/<namespace>/     Modelle, Texturen, Sounds, Sprachen: ein Resource-Pack
-├── data/<namespace>/       ein Datapack plus die Daten-Schnittstellen des Hosts (Blöcke, Kreativ-Tabs)
+├── data/<namespace>/       ein Datapack plus die Daten-Schnittstellen des Hosts (Blöcke, Items, Kreativ-Tabs)
 ├── wasm/
 │   ├── client/<name>.wasm  Client-Module des Bundles (oder <name>/ als Crate zum Bauen)
 │   └── server/<name>.wasm  Server-Module des Bundles
@@ -42,7 +43,7 @@ Jeder Teil ist optional, aber das Manifest muss angeben, was da ist. Stimmen Inh
 
 ### Datapack
 
-`data/` wird zum Datapack `mod/<id>` (geplant; heute liest der Host daraus seine eigenen Schnittstellen). Wo Vanillas Datapacks aufhören, bietet der Host eigene Daten-Schnittstellen. Heute sind das Blöcke (`data/<ns>/blocks/*.json`) und Kreativ-Tabs (`data/<ns>/creative_tab.json`). Neue Schnittstellen kommen in den Host, wenn Mods sie brauchen.
+`data/` wird zum Datapack `mod/<id>` (geplant; heute liest der Host daraus seine eigenen Schnittstellen). Wo Vanillas Datapacks aufhören, bietet der Host eigene Daten-Schnittstellen. Heute sind das Blöcke (`data/<ns>/blocks/*.json`), Items (`data/<ns>/items/*.json`) und Kreativ-Tabs (`data/<ns>/creative_tab.json`). Die [Docs](docs/README.md) zeigen jede davon. Neue Schnittstellen kommen in den Host, wenn Mods sie brauchen.
 
 ### WASM
 
@@ -96,6 +97,7 @@ permissions = ["fs.write.data"]
 [provides]
 assets = true                   # assets/
 datapack = true                 # data/
+config = true                   # config.toml, siehe docs/config.md
 
 [provides.wasm]                 # die Module des Bundles: wasm/<seite>/<name>.wasm
 client = ["hud"]
@@ -121,7 +123,7 @@ original = "https://…"          # Pflicht bei port und cleanroom: der Mod, auf
 Regeln, die der Host prüft:
 
 - Unbekannte Felder sind Fehler; Tippfehler fallen so auf.
-- `api` muss eine sein, die der Host anbietet. Sie legt auch das älteste `rustc` fest, das den nativen Quellcode baut: API 1 braucht rustc 1.97 oder neuer.
+- `api` muss eine sein, die der Host anbietet. Sie legt auch das älteste `rustc` fest, das den nativen Quellcode baut: API 1 braucht rustc 1.100.1 oder neuer.
 - WASM-Module nur auf einer Seite, auf der der Mod läuft. `source = false` braucht mindestens ein vorgebautes Ziel. Vorgebaute Ziele sind `linux-x64`, `linux-arm64`, `windows-x64`, `macos-arm64`, `macos-x64` oder deren volle Triples.
 - `[origin]` ist Pflicht. Ports und Cleanroom-Umsetzungen verlinken das Original.
 - Das alte flache Format (`id = …` ganz oben) wird mit einem Verweis hierher abgelehnt.
@@ -154,8 +156,10 @@ Ein offizielles Web-Portal, eingebaut in den Launcher, bietet verifizierte Mods 
 | --- | --- | --- |
 | Manifest-Schema, Prüfung | ✅ | |
 | Abhängigkeitsprüfung, Start bricht bei Problemen ab | ✅ Server und integrierter Server | Launcher-Pop-up vor dem Start |
-| Datapack-Stufe | JSON-Blöcke und Kreativ-Tabs | `data/` als Datapack `mod/<id>`, mehr Daten-Schnittstellen |
+| Datapack-Stufe | JSON-Blöcke, Items (Waffen, zweihändig) und Kreativ-Tabs | `data/` als Datapack `mod/<id>`, mehr Daten-Schnittstellen |
 | Assets | ✅ Resource-Pack des Mods | |
+| Config | Schema und Werte-Datei | Config-Screen in Melon und im Launcher, Werte für Mod-Code |
+| Mods-Screen | | Liste, Details und Config in Melon und im Launcher |
 | WASM-Stufe | Server-Module laufen als Pumpkin-Plugins, eins pro Modul (Zwischenstand) | Bundle-Lader auf Client und Server, WIT-Host-API, Grenzen für Fuel/Epoch/Speicher |
 | Native Stufe | C-ABI, Bau mit `rustc` und Cache, vorgebaut pro Ziel | Warnung und Zustimmung mit Berechtigungen, Anleitung |
 | Berechtigungen | deklariert und geprüft | durchgesetzt für WASM, angezeigt für Native |
