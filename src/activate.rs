@@ -29,7 +29,7 @@ pub fn activate(mods: &[PreparedMod]) {
         if let Some(lib) = &prepared.native_lib
             && let Err(e) = load_native(lib)
         {
-            error!(target: "pumpkin_mod", "native mod {}: {e}", prepared.manifest.id);
+            error!(target: "pumpkin_mod", "native mod {}: {e}", prepared.manifest.id());
         }
     }
     for block in registered_blocks() {

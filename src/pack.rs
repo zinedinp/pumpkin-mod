@@ -1,4 +1,5 @@
 use crate::error::ModError;
+use crate::manifest::Manifest;
 use crate::target::{
     CompilePlan, cargo_target_var, compile_plan, host_triple, is_wasm, lib_file_name,
 };
@@ -21,8 +22,12 @@ pub struct PackStep {
     pub note: Option<String>,
 }
 
-/// Pack `dir` (a crate folder with `melon-mod.toml`) into `out` zip.
-/// `triples` are rustc targets; empty means content only (plus existing wasm/native).
+/// Pack `dir` (a mod folder with `melon-mod.toml`) into `out` zip.
+/// `triples` are rustc targets: native ones build `src/` into
+/// `native/<triple>/` (each must be in `[provides.native] prebuilt`), the
+/// wasm one builds every module crate `wasm/<side>/<name>/` into
+/// `wasm/<side>/<name>.wasm`. Empty means content only. The folder must
+/// match its manifest afterwards, as `prepare` checks it.
 pub fn pack_dir(dir: &Path, out: &Path, triples: &[&str]) -> Result<Vec<PackStep>, ModError> {
     let manifest_path = dir.join("melon-mod.toml");
     if !manifest_path.is_file() {
@@ -30,32 +35,36 @@ pub fn pack_dir(dir: &Path, out: &Path, triples: &[&str]) -> Result<Vec<PackStep
             id: dir.display().to_string(),
         });
     }
-    let manifest = crate::manifest::Manifest::parse(&std::fs::read_to_string(&manifest_path)?)?;
+    let manifest = Manifest::parse(&std::fs::read_to_string(&manifest_path)?)?;
     let mut steps = Vec::new();
-    let crate_dir = dir.join("src");
-    if crate_dir.join("Cargo.toml").is_file() {
-        for triple in triples {
-            match compile_plan(triple) {
-                CompilePlan::Skip { dest, reason } => {
-                    warn!(target: "pumpkin_mod", "skipping {dest}: {reason}");
-                    steps.push(PackStep {
-                        triple: dest.to_owned(),
-                        millis: 0,
-                        output: PathBuf::new(),
-                        note: Some(reason.to_owned()),
-                    });
-                }
-                CompilePlan::Wasm { compile } => {
+    for triple in triples {
+        match compile_plan(triple) {
+            CompilePlan::Skip { dest, reason } => {
+                warn!(target: "pumpkin_mod", "skipping {dest}: {reason}");
+                steps.push(PackStep {
+                    triple: dest.to_owned(),
+                    millis: 0,
+                    output: PathBuf::new(),
+                    note: Some(reason.to_owned()),
+                });
+            }
+            CompilePlan::Wasm { compile } => {
+                for (side, name) in manifest.provides.wasm.iter() {
+                    let side_dir = dir.join("wasm").join(side.name());
+                    let crate_dir = side_dir.join(name);
+                    if !crate_dir.join("Cargo.toml").is_file() {
+                        continue;
+                    }
                     let started = Instant::now();
-                    let artifact = compile_crate(&crate_dir, &manifest.id, compile)?;
+                    let artifact = compile_crate(&crate_dir, name, compile)?;
                     let millis = started.elapsed().as_millis();
-                    std::fs::create_dir_all(dir.join("wasm"))?;
-                    let dest = dir.join("wasm").join("server.wasm");
+                    let dest = side_dir.join(format!("{name}.wasm"));
                     std::fs::copy(&artifact, &dest)?;
                     info!(
                         target: "pumpkin_mod",
-                        "packed {} for {compile} in {millis}ms",
-                        manifest.id
+                        "packed {} {} module {name} in {millis}ms",
+                        manifest.id(),
+                        side.name()
                     );
                     steps.push(PackStep {
                         triple: compile.to_owned(),
@@ -64,32 +73,72 @@ pub fn pack_dir(dir: &Path, out: &Path, triples: &[&str]) -> Result<Vec<PackStep
                         note: None,
                     });
                 }
-                CompilePlan::Native { compile, dest } => {
-                    let started = Instant::now();
-                    let artifact = compile_crate(&crate_dir, &manifest.id, compile)?;
-                    let millis = started.elapsed().as_millis();
-                    let dest_dir = dir.join("native").join(dest);
-                    std::fs::create_dir_all(&dest_dir)?;
-                    let dest_file = dest_dir.join(lib_file_name(&manifest.id, dest));
-                    std::fs::copy(&artifact, &dest_file)?;
-                    let note = (compile != dest).then(|| format!("linked as {compile}"));
-                    info!(
-                        target: "pumpkin_mod",
-                        "packed {} for {dest} in {millis}ms",
-                        manifest.id
-                    );
-                    steps.push(PackStep {
-                        triple: dest.to_owned(),
-                        millis,
-                        output: dest_file,
-                        note,
-                    });
-                }
+            }
+            CompilePlan::Native { compile, dest } => {
+                steps.push(pack_native(dir, &manifest, compile, dest)?);
             }
         }
     }
+    let issues = crate::prepare::content_issues(&manifest, dir);
+    if !issues.is_empty() {
+        return Err(ModError::Contents {
+            id: manifest.id().to_owned(),
+            issues,
+        });
+    }
     write_zip(dir, out)?;
     Ok(steps)
+}
+
+/// What [`pack_dir`] builds when no targets are named: the manifest's
+/// prebuilt targets, and wasm when it has WASM modules.
+#[must_use]
+pub fn default_targets(manifest: &Manifest) -> Vec<&'static str> {
+    let mut targets: Vec<&'static str> = manifest
+        .provides
+        .native
+        .as_ref()
+        .map(|n| n.prebuilt_triples().collect())
+        .unwrap_or_default();
+    if !manifest.provides.wasm.is_empty() {
+        targets.push("wasm32-wasip2");
+    }
+    targets
+}
+
+/// `src/` built for `compile`, installed as `native/<dest>/`.
+fn pack_native(
+    dir: &Path,
+    manifest: &Manifest,
+    compile: &str,
+    dest: &str,
+) -> Result<PackStep, ModError> {
+    let id = manifest.id();
+    let listed = manifest
+        .provides
+        .native
+        .as_ref()
+        .is_some_and(|n| n.prebuilt_triples().any(|t| t == dest));
+    if !listed {
+        return Err(ModError::message(format!(
+            "{dest}: add it to [provides.native] prebuilt in melon-mod.toml first"
+        )));
+    }
+    let started = Instant::now();
+    let artifact = compile_crate(&dir.join("src"), id, compile)?;
+    let millis = started.elapsed().as_millis();
+    let dest_dir = dir.join("native").join(dest);
+    std::fs::create_dir_all(&dest_dir)?;
+    let dest_file = dest_dir.join(lib_file_name(id, dest));
+    std::fs::copy(&artifact, &dest_file)?;
+    let note = (compile != dest).then(|| format!("linked as {compile}"));
+    info!(target: "pumpkin_mod", "packed {id} for {dest} in {millis}ms");
+    Ok(PackStep {
+        triple: dest.to_owned(),
+        millis,
+        output: dest_file,
+        note,
+    })
 }
 
 /// Compile the crate at `crate_dir` for `triple`. Returns the artifact path.

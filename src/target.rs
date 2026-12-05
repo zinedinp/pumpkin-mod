@@ -136,6 +136,37 @@ pub fn is_wasm(triple: &str) -> bool {
     triple.starts_with("wasm32")
 }
 
+/// The oldest rustc per host API (`[mod] api`): the version that API's
+/// definitions (this crate) build with.
+const API_RUSTC: [(u32, semver::Version); 1] = [(1, semver::Version::new(1, 97, 0))];
+
+/// The oldest rustc that builds a mod written for `api`.
+#[must_use]
+pub fn min_rustc(api: u32) -> Option<semver::Version> {
+    API_RUSTC
+        .iter()
+        .find(|(a, _)| *a == api)
+        .map(|(_, v)| v.clone())
+}
+
+/// The rustc cargo uses in `dir` (its toolchain file included).
+#[must_use]
+pub fn rustc_version(dir: &std::path::Path) -> Option<semver::Version> {
+    let output = std::process::Command::new("rustc")
+        .arg("-V")
+        .current_dir(dir)
+        .output()
+        .ok()?;
+    parse_rustc_version(&String::from_utf8_lossy(&output.stdout))
+}
+
+/// `rustc 1.99.1 (hash date)` or `rustc 1.100.0-nightly (…)`: the release.
+fn parse_rustc_version(line: &str) -> Option<semver::Version> {
+    let version = line.strip_prefix("rustc ")?.split_whitespace().next()?;
+    let release = version.split('-').next()?;
+    semver::Version::parse(release).ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -168,6 +199,21 @@ mod tests {
                 }
             );
         }
+    }
+
+    #[test]
+    fn rustc_versions_parse_without_channel() {
+        assert_eq!(
+            parse_rustc_version("rustc 1.99.1 (abc 2026-10-01)\n"),
+            Some(semver::Version::new(1, 99, 1))
+        );
+        assert_eq!(
+            parse_rustc_version("rustc 1.100.0-nightly (abc 2026-11-01)"),
+            Some(semver::Version::new(1, 100, 0))
+        );
+        assert_eq!(parse_rustc_version("cargo 1.99.1"), None);
+        assert!(min_rustc(1).is_some());
+        assert!(min_rustc(crate::manifest::HOST_API + 1).is_none());
     }
 
     #[test]

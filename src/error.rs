@@ -8,8 +8,23 @@ pub enum ModError {
     Io(#[from] std::io::Error),
     #[error("zip: {0}")]
     Zip(#[from] zip::result::ZipError),
-    #[error("toml: {0}")]
-    Toml(#[from] toml::de::Error),
+    #[error(transparent)]
+    Manifest(#[from] crate::manifest::ManifestError),
+    #[error("mods do not fit together:
+{}", list(.0))]
+    Dependencies(Vec<crate::deps::Problem>),
+    #[error("mod '{id}' does not match its melon-mod.toml:
+{}", list(.issues))]
+    Contents { id: String, issues: Vec<String> },
+    #[error(
+        "mod '{id}' needs rustc {need} or newer to build, found {}",
+        .found.as_ref().map_or_else(|| "none".to_owned(), ToString::to_string)
+    )]
+    RustcTooOld {
+        id: String,
+        need: semver::Version,
+        found: Option<semver::Version>,
+    },
     #[error("{0}")]
     Message(String),
     #[error("mod '{id}' has no melon-mod.toml")]
@@ -44,4 +59,14 @@ impl ModError {
     pub fn message(text: impl Into<String>) -> Self {
         Self::Message(text.into())
     }
+}
+
+/// One item per line, indented.
+fn list<T: std::fmt::Display>(items: &[T]) -> String {
+    items
+        .iter()
+        .map(|item| format!("  - {item}"))
+        .collect::<Vec<_>>()
+        .join("
+")
 }

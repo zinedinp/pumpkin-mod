@@ -5,6 +5,7 @@
 
 pub mod activate;
 pub mod cabi;
+pub mod deps;
 pub mod error;
 pub mod manifest;
 pub mod pack;
@@ -18,13 +19,17 @@ pub use cabi::{
     RegisteredBlock, load_native, registered_blocks,
 };
 pub use error::ModError;
-pub use manifest::{CodeKind, Manifest, ModsState, Side};
-pub use pack::{PackStep, compile_crate, pack_dir};
+pub use deps::Problem;
+pub use manifest::{
+    Ai, Dependency, HOST_API, Manifest, ManifestError, ModInfo, ModsState, Native, Origin,
+    OriginKind, Permission, Provides, Side, WasmModules,
+};
+pub use pack::{PackStep, compile_crate, default_targets, pack_dir};
 pub use prepare::{
-    PrepareEvent, PrepareOpts, PrepareReport, PreparedMod, TimedStep, extracted_mods, list_mods,
+    PrepareEvent, PrepareOpts, PrepareReport, PreparedMod, PreparedWasm, TimedStep, extracted_mods, list_mods,
     prepare, save_state,
 };
 pub use target::{
-    CompilePlan, TARGETS, cargo_target_var, compile_plan, host_triple, lib_file_name,
-    resolve_target,
+    CompilePlan, TARGETS, cargo_target_var, compile_plan, host_triple, lib_file_name, min_rustc,
+    resolve_target, rustc_version,
 };

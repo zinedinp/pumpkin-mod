@@ -1,17 +1,34 @@
-use serde::{Deserialize, Serialize};
+//! `melon-mod.toml`: what a mod is, what it provides, what it may do, what
+//! it needs and where it comes from. The README describes every field.
 
-/// How the zip ships code.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "lowercase")]
-pub enum CodeKind {
-    #[default]
-    None,
-    Wasm,
-    Source,
-    Prebuilt,
+use crate::target::{TARGETS, is_wasm, resolve_target};
+use semver::{Version, VersionReq};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::fmt;
+use thiserror::Error;
+
+/// The newest host API this build offers; `[mod] api` may not be higher.
+pub const HOST_API: u32 = 1;
+
+/// Top-level keys of the old flat manifests, to tell them apart.
+const LEGACY_KEYS: [&str; 3] = ["id", "version", "code"];
+
+/// Why a `melon-mod.toml` is not taken.
+#[derive(Debug, Error)]
+pub enum ManifestError {
+    #[error("melon-mod.toml: {0}")]
+    Toml(#[from] toml::de::Error),
+    #[error(
+        "melon-mod.toml uses the old flat format; move the fields under [mod] and [provides] \
+         (see the pumpkin-mod README)"
+    )]
+    Legacy,
+    #[error("melon-mod.toml: {}", .0.join("; "))]
+    Invalid(Vec<String>),
 }
 
-/// `side` in `melon-mod.toml`.
+/// `side`: where a mod runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum Side {
@@ -31,39 +48,437 @@ impl Side {
     pub const fn on_client(self) -> bool {
         matches!(self, Self::Client | Self::Both)
     }
+
+    /// Whether `self` runs everywhere `other` does.
+    #[must_use]
+    pub const fn covers(self, other: Self) -> bool {
+        (self.on_client() || !other.on_client()) && (self.on_server() || !other.on_server())
+    }
+
+    /// Where both `self` and `other` run, if anywhere.
+    #[must_use]
+    pub const fn overlap(self, other: Self) -> Option<Self> {
+        match (
+            self.on_client() && other.on_client(),
+            self.on_server() && other.on_server(),
+        ) {
+            (true, true) => Some(Self::Both),
+            (true, false) => Some(Self::Client),
+            (false, true) => Some(Self::Server),
+            (false, false) => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Client => "client",
+            Self::Server => "server",
+            Self::Both => "both",
+        }
+    }
+}
+
+/// Permission names; the network, http, fs and sys ones are Pumpkin's.
+const PERMISSIONS: &[&str] = &[
+    "network.dns",
+    "network.tcp",
+    "network.udp",
+    "network.tcp.connect",
+    "network.tcp.bind",
+    "network.udp.connect",
+    "network.udp.bind",
+    "network.udp.outgoingdatagram",
+    "network.loopback",
+    "network.outbound",
+    "http.outbound",
+    "fs.read.data",
+    "fs.write.data",
+    "sys.env",
+    "sys.info",
+    "sys.info.cpu",
+    "sys.info.ram",
+    "sys.info.os",
+    "server.remote",
+];
+
+/// One variable: `sys.env.<NAME>`.
+const SYS_ENV_PREFIX: &str = "sys.env.";
+
+/// A permission a mod asks for. WASM is held to it; native code only
+/// declares it, which is why native mods are warned about.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct Permission(String);
+
+impl Permission {
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl TryFrom<String> for Permission {
+    type Error = String;
+
+    fn try_from(name: String) -> Result<Self, String> {
+        let variable = name.strip_prefix(SYS_ENV_PREFIX).is_some_and(|v| {
+            !v.is_empty() && v.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        });
+        if PERMISSIONS.contains(&name.as_str()) || variable {
+            Ok(Self(name))
+        } else {
+            Err(format!("unknown permission `{name}`"))
+        }
+    }
+}
+
+impl From<Permission> for String {
+    fn from(permission: Permission) -> Self {
+        permission.0
+    }
+}
+
+impl fmt::Display for Permission {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// `[mod]`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModInfo {
+    pub id: String,
+    pub version: Version,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub authors: Vec<String>,
+    #[serde(default)]
+    pub license: Option<String>,
+    /// A PNG in the zip; `icon.png` when unset and present.
+    #[serde(default)]
+    pub icon: Option<String>,
+    #[serde(default)]
+    pub side: Side,
+    /// The host API the mod is written for; it also sets the oldest rustc
+    /// that builds its native source (`target::min_rustc`).
+    pub api: u32,
+    /// A git link for open-source mods.
+    #[serde(default)]
+    pub source: Option<String>,
+    #[serde(default)]
+    pub permissions: Vec<Permission>,
+}
+
+/// `[provides.wasm]`: the bundle's modules, `wasm/<side>/<name>.wasm`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WasmModules {
+    #[serde(default)]
+    pub client: Vec<String>,
+    #[serde(default)]
+    pub server: Vec<String>,
+}
+
+impl WasmModules {
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.client.is_empty() && self.server.is_empty()
+    }
+
+    /// Every module with the side it runs on.
+    pub fn iter(&self) -> impl Iterator<Item = (Side, &str)> {
+        let client = self.client.iter().map(|n| (Side::Client, n.as_str()));
+        client.chain(self.server.iter().map(|n| (Side::Server, n.as_str())))
+    }
+}
+
+/// `[provides.native]`: source in `src/` by default, plus prebuilt targets
+/// in `native/<triple>/`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Native {
+    #[serde(default = "yes")]
+    pub source: bool,
+    /// Target aliases or triples (`linux-x64`, `x86_64-pc-windows-msvc`).
+    #[serde(default)]
+    pub prebuilt: Vec<String>,
+}
+
+const fn yes() -> bool {
+    true
+}
+
+impl Native {
+    /// The triples of [`Self::prebuilt`] that name a known target.
+    pub fn prebuilt_triples(&self) -> impl Iterator<Item = &'static str> + '_ {
+        self.prebuilt.iter().filter_map(|t| resolve_target(t))
+    }
+}
+
+/// `[provides]`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Provides {
+    /// `assets/`: models, textures, sounds, lang.
+    #[serde(default)]
+    pub assets: bool,
+    /// `data/`: a datapack, plus the host's data interfaces (blocks, tabs).
+    #[serde(default)]
+    pub datapack: bool,
+    #[serde(default)]
+    pub wasm: WasmModules,
+    #[serde(default)]
+    pub native: Option<Native>,
+}
+
+/// A `[dependencies]` entry: `"^1.2"` or `{ version = "^1.2", optional = true }`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Dependency {
+    Version(VersionReq),
+    Detailed(DetailedDependency),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DetailedDependency {
+    pub version: VersionReq,
+    #[serde(default)]
+    pub optional: bool,
+}
+
+impl Dependency {
+    #[must_use]
+    pub const fn req(&self) -> &VersionReq {
+        match self {
+            Self::Version(req) | Self::Detailed(DetailedDependency { version: req, .. }) => req,
+        }
+    }
+
+    #[must_use]
+    pub const fn optional(&self) -> bool {
+        matches!(self, Self::Detailed(DetailedDependency { optional: true, .. }))
+    }
+}
+
+/// `[origin] ai`: how much of the mod an AI wrote.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Ai {
+    None,
+    Assisted,
+    Generated,
+}
+
+/// `[origin] kind`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum OriginKind {
+    #[default]
+    Original,
+    /// A port of an existing mod (Java or other).
+    Port,
+    /// Built anew from what an existing mod does, without its code.
+    Cleanroom,
+}
+
+/// `[origin]`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Origin {
+    pub ai: Ai,
+    #[serde(default)]
+    pub kind: OriginKind,
+    /// The mod this ports or rebuilds; required unless `kind` is original.
+    #[serde(default)]
+    pub original: Option<String>,
 }
 
 /// Root of `melon-mod.toml`.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Manifest {
-    pub id: String,
-    pub version: String,
+    #[serde(rename = "mod")]
+    pub info: ModInfo,
     #[serde(default)]
-    pub side: Side,
-    #[serde(default = "default_api")]
-    pub api: u32,
+    pub provides: Provides,
     #[serde(default)]
-    pub code: CodeKind,
+    pub dependencies: BTreeMap<String, Dependency>,
     #[serde(default)]
-    pub requires: Vec<String>,
-    #[serde(default)]
-    pub name: Option<String>,
-}
-
-const fn default_api() -> u32 {
-    1
+    pub incompatible: BTreeMap<String, VersionReq>,
+    pub origin: Origin,
 }
 
 impl Manifest {
-    /// Parse a `melon-mod.toml` body.
-    pub fn parse(text: &str) -> Result<Self, toml::de::Error> {
-        toml::from_str(text)
+    /// Parses and checks a `melon-mod.toml` body.
+    pub fn parse(text: &str) -> Result<Self, ManifestError> {
+        let manifest: Self = toml::from_str(text).map_err(|e| {
+            let legacy = toml::from_str::<toml::Table>(text).is_ok_and(|t| {
+                !t.contains_key("mod") && LEGACY_KEYS.iter().any(|k| t.contains_key(*k))
+            });
+            if legacy {
+                ManifestError::Legacy
+            } else {
+                ManifestError::Toml(e)
+            }
+        })?;
+        let issues = manifest.issues();
+        if issues.is_empty() {
+            Ok(manifest)
+        } else {
+            Err(ManifestError::Invalid(issues))
+        }
+    }
+
+    #[must_use]
+    pub fn id(&self) -> &str {
+        &self.info.id
     }
 
     #[must_use]
     pub fn display_name(&self) -> &str {
-        self.name.as_deref().unwrap_or(&self.id)
+        self.info.name.as_deref().unwrap_or(&self.info.id)
     }
+
+    /// What breaks the rules the README sets; empty when none.
+    #[must_use]
+    pub fn issues(&self) -> Vec<String> {
+        let mut issues = Vec::new();
+        let info = &self.info;
+        if !is_name(&info.id) {
+            issues.push(format!(
+                "[mod] id `{}`: 1-64 of a-z, 0-9, `_`, `-`",
+                info.id
+            ));
+        } else if info.id == "minecraft" {
+            issues.push("[mod] id `minecraft` is the game's".into());
+        }
+        if info.api == 0 || info.api > HOST_API {
+            issues.push(format!(
+                "[mod] api {}: this host offers 1 to {HOST_API}",
+                info.api
+            ));
+        }
+        if let Some(icon) = &info.icon
+            && !is_zip_path(icon, ".png")
+        {
+            issues.push(format!("[mod] icon `{icon}`: a .png path inside the zip"));
+        }
+        if let Some(source) = &info.source
+            && !is_https(source)
+        {
+            issues.push(format!("[mod] source `{source}`: an https:// link"));
+        }
+        self.wasm_issues(&mut issues);
+        if let Some(native) = &self.provides.native {
+            native_issues(native, &mut issues);
+        }
+        self.dependency_issues(&mut issues);
+        let origin = &self.origin;
+        match (&origin.original, origin.kind) {
+            (None, OriginKind::Port | OriginKind::Cleanroom) => {
+                issues.push("[origin] original: a link to the mod this is based on".into());
+            }
+            (Some(link), _) if !is_https(link) => {
+                issues.push(format!("[origin] original `{link}`: an https:// link"));
+            }
+            _ => {}
+        }
+        issues
+    }
+
+    fn wasm_issues(&self, issues: &mut Vec<String>) {
+        let wasm = &self.provides.wasm;
+        let side = self.info.side;
+        if !wasm.client.is_empty() && !side.on_client() {
+            issues.push(format!("[provides.wasm] client modules on a {} mod", side.name()));
+        }
+        if !wasm.server.is_empty() && !side.on_server() {
+            issues.push(format!("[provides.wasm] server modules on a {} mod", side.name()));
+        }
+        for (list, name) in [(&wasm.client, "client"), (&wasm.server, "server")] {
+            for (i, module) in list.iter().enumerate() {
+                if !is_name(module) {
+                    issues.push(format!("[provides.wasm] {name} module `{module}`: a-z, 0-9, `_`, `-`"));
+                } else if list[..i].contains(module) {
+                    issues.push(format!("[provides.wasm] {name} module `{module}` twice"));
+                }
+            }
+        }
+    }
+
+    fn dependency_issues(&self, issues: &mut Vec<String>) {
+        for (table, ids) in [
+            ("dependencies", self.dependencies.keys().collect::<Vec<_>>()),
+            ("incompatible", self.incompatible.keys().collect()),
+        ] {
+            for id in ids {
+                if !is_name(id) {
+                    issues.push(format!("[{table}] `{id}` is not a mod id"));
+                } else if id.as_str() == self.info.id {
+                    issues.push(format!("[{table}] names the mod itself"));
+                }
+            }
+        }
+        for id in self.incompatible.keys() {
+            if self.dependencies.contains_key(id) {
+                issues.push(format!("`{id}` is both a dependency and incompatible"));
+            }
+        }
+    }
+}
+
+fn native_issues(native: &Native, issues: &mut Vec<String>) {
+    if !native.source && native.prebuilt.is_empty() {
+        issues.push("[provides.native] source = false needs prebuilt targets".into());
+    }
+    let mut seen = Vec::new();
+    for target in &native.prebuilt {
+        match resolve_target(target).filter(|t| !is_wasm(t) && *target != "host") {
+            None => {
+                let known: Vec<&str> = TARGETS
+                    .iter()
+                    .filter(|t| !is_wasm(t.triple))
+                    .map(|t| t.alias)
+                    .collect();
+                issues.push(format!(
+                    "[provides.native] prebuilt `{target}`: one of {}",
+                    known.join(", ")
+                ));
+            }
+            Some(triple) if seen.contains(&triple) => {
+                issues.push(format!("[provides.native] prebuilt `{target}` twice"));
+            }
+            Some(triple) => seen.push(triple),
+        }
+    }
+}
+
+/// A mod id or module name: 1-64 of `a-z0-9_-`.
+fn is_name(name: &str) -> bool {
+    (1..=64).contains(&name.len())
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
+}
+
+/// A relative path with `ext` that stays inside the zip.
+fn is_zip_path(path: &str, ext: &str) -> bool {
+    path.ends_with(ext)
+        && !path.starts_with('/')
+        && !path.contains('\\')
+        && !path.contains(':')
+        && path.split('/').all(|part| !part.is_empty() && part != "..")
+}
+
+fn is_https(link: &str) -> bool {
+    link.strip_prefix("https://")
+        .is_some_and(|rest| !rest.is_empty() && !rest.contains(char::is_whitespace))
 }
 
 /// Which zips in `mods/` the player turned off.
@@ -91,18 +506,157 @@ impl ModsState {
 mod tests {
     use super::*;
 
-    #[test]
-    fn parses_a_minimal_manifest() {
-        let m = Manifest::parse(
-            r#"
+    const MINIMAL: &str = r#"
+[mod]
 id = "hello"
 version = "0.1.0"
-"#,
-        )
-        .unwrap();
-        assert_eq!(m.id, "hello");
-        assert_eq!(m.api, 1);
-        assert_eq!(m.code, CodeKind::None);
-        assert_eq!(m.side, Side::Both);
+api = 1
+
+[origin]
+ai = "none"
+"#;
+
+    const FULL: &str = r#"
+[mod]
+id = "hello"
+version = "1.2.3"
+name = "Hello Melon"
+description = "Says hello"
+authors = ["Someone"]
+license = "MIT"
+icon = "icon.png"
+side = "both"
+api = 1
+source = "https://github.com/example/hello"
+permissions = ["fs.write.data", "http.outbound", "sys.env.HOME", "server.remote"]
+
+[provides]
+assets = true
+datapack = true
+
+[provides.wasm]
+client = ["hud"]
+server = ["logic", "worldgen"]
+
+[provides.native]
+prebuilt = ["linux-x64", "x86_64-pc-windows-msvc"]
+
+[dependencies]
+other = ">=1.2, <2"
+extra = { version = "^0.3", optional = true }
+
+[incompatible]
+bad = "*"
+
+[origin]
+ai = "assisted"
+kind = "port"
+original = "https://example.com/mods/hello"
+"#;
+
+    /// `FULL` with `from` replaced by `to`.
+    fn full_with(from: &str, to: &str) -> String {
+        assert!(FULL.contains(from), "{from}");
+        FULL.replacen(from, to, 1)
+    }
+
+    fn invalid(text: &str) -> Vec<String> {
+        match Manifest::parse(text) {
+            Err(ManifestError::Invalid(issues)) => issues,
+            other => panic!("expected issues, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parses_a_minimal_manifest() {
+        let m = Manifest::parse(MINIMAL).unwrap();
+        assert_eq!(m.id(), "hello");
+        assert_eq!(m.info.version, Version::new(0, 1, 0));
+        assert_eq!(m.info.side, Side::Both);
+        assert_eq!(m.provides, Provides::default());
+        assert_eq!(m.origin.kind, OriginKind::Original);
+        assert_eq!(m.display_name(), "hello");
+    }
+
+    #[test]
+    fn parses_a_full_manifest() {
+        let m = Manifest::parse(FULL).unwrap();
+        assert_eq!(m.display_name(), "Hello Melon");
+        assert_eq!(m.info.permissions.len(), 4);
+        assert_eq!(m.provides.wasm.iter().count(), 3);
+        let native = m.provides.native.as_ref().unwrap();
+        assert!(native.source, "source is the default");
+        assert_eq!(
+            native.prebuilt_triples().collect::<Vec<_>>(),
+            ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"]
+        );
+        assert!(m.dependencies["extra"].optional());
+        assert!(!m.dependencies["other"].optional());
+        assert!(m.dependencies["other"].req().matches(&Version::new(1, 9, 0)));
+        assert!(!m.dependencies["other"].req().matches(&Version::new(2, 0, 0)));
+        assert_eq!(m.origin.ai, Ai::Assisted);
+    }
+
+    #[test]
+    fn the_old_flat_format_is_named() {
+        let old = "id = \"hello\"\nversion = \"0.1.0\"\ncode = \"source\"\n";
+        assert!(matches!(Manifest::parse(old), Err(ManifestError::Legacy)));
+    }
+
+    #[test]
+    fn unknown_fields_and_values_are_refused() {
+        for (from, to) in [
+            ("license = \"MIT\"", "licence = \"MIT\""),
+            ("version = \"1.2.3\"", "version = \"1.2\""),
+            ("side = \"both\"", "side = \"all\""),
+            ("\"http.outbound\"", "\"http.inbound\""),
+            ("\"sys.env.HOME\"", "\"sys.env.\""),
+            ("ai = \"assisted\"", "ai = \"some\""),
+            ("other = \">=1.2, <2\"", "other = \"one\""),
+        ] {
+            let text = full_with(from, to);
+            assert!(
+                matches!(Manifest::parse(&text), Err(ManifestError::Toml(_))),
+                "{to}"
+            );
+        }
+        let no_origin = MINIMAL.replace("[origin]\nai = \"none\"\n", "");
+        assert!(matches!(Manifest::parse(&no_origin), Err(ManifestError::Toml(_))));
+    }
+
+    #[test]
+    fn each_rule_is_checked() {
+        for (from, to, issue) in [
+            ("id = \"hello\"", "id = \"Hello\"", "id"),
+            ("id = \"hello\"", "id = \"minecraft\"", "game's"),
+            ("api = 1", "api = 9", "api"),
+            ("icon = \"icon.png\"", "icon = \"../icon.png\"", "icon"),
+            ("source = \"https://github.com/example/hello\"", "source = \"git@x\"", "source"),
+            ("side = \"both\"", "side = \"server\"", "client modules"),
+            ("server = [\"logic\", \"worldgen\"]", "server = [\"logic\", \"logic\"]", "twice"),
+            ("client = [\"hud\"]", "client = [\"H U D\"]", "module"),
+            ("[provides.native]\n", "[provides.native]\nsource = false\nprebuilt = []\n#", "prebuilt targets"),
+            ("\"linux-x64\"", "\"wasm\"", "prebuilt `wasm`"),
+            ("\"linux-x64\"", "\"x86_64-unknown-linux-gnu\", \"linux-x64\"", "twice"),
+            ("other = ", "hello = ", "itself"),
+            ("bad = \"*\"", "other = \"*\"", "both a dependency"),
+            ("original = \"https://example.com/mods/hello\"", "", "original"),
+            ("original = \"https://example.com/mods/hello\"", "original = \"example.com\"", "https"),
+        ] {
+            let issues = invalid(&full_with(from, to));
+            assert!(
+                issues.iter().any(|i| i.contains(issue)),
+                "{to}: {issues:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn sides_cover_and_overlap() {
+        assert!(Side::Both.covers(Side::Client));
+        assert!(!Side::Server.covers(Side::Both));
+        assert!(Side::Client.covers(Side::Client));
+        assert_eq!(Side::Client.overlap(Side::Server), None);
+        assert_eq!(Side::Both.overlap(Side::Server), Some(Side::Server));
     }
 }

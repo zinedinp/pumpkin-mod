@@ -1,7 +1,8 @@
+use crate::deps;
 use crate::error::ModError;
-use crate::manifest::{CodeKind, Manifest, ModsState, Side};
+use crate::manifest::{Manifest, ModsState, Side};
 use crate::pack::compile_crate;
-use crate::target::{host_triple, is_wasm, lib_file_name};
+use crate::target::{host_triple, is_wasm, lib_file_name, min_rustc, rustc_version};
 use sha2::{Digest, Sha256};
 use std::fs::File;
 use std::io::{Read, Write};
@@ -9,6 +10,9 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 use tracing::{info, warn};
 use zip::ZipArchive;
+
+const MANIFEST: &str = "melon-mod.toml";
+const WASM_TRIPLE: &str = "wasm32-wasip2";
 
 /// One timed step for the loading screen / server log.
 #[derive(Debug, Clone)]
@@ -19,6 +23,14 @@ pub struct TimedStep {
     pub cached: bool,
 }
 
+/// A WASM module of a mod's bundle, ready to load.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PreparedWasm {
+    pub side: Side,
+    pub name: String,
+    pub path: PathBuf,
+}
+
 /// A zip after extract and compile.
 #[derive(Debug, Clone)]
 pub struct PreparedMod {
@@ -26,9 +38,8 @@ pub struct PreparedMod {
     pub zip_path: PathBuf,
     pub extracted: PathBuf,
     pub native_lib: Option<PathBuf>,
-    pub server_wasm: Option<PathBuf>,
-    pub client_wasm: Option<PathBuf>,
-    pub load_wasm: Option<PathBuf>,
+    /// The bundle's modules for the sides being started.
+    pub wasm: Vec<PreparedWasm>,
     pub steps: Vec<TimedStep>,
 }
 
@@ -70,7 +81,9 @@ impl PrepareOpts {
     }
 }
 
-/// Scan `mods/*.zip`, extract, compile source or pick prebuilt, copy wasm into `plugins/`.
+/// Scan `mods/*.zip`, check that the enabled ones fit together, then
+/// extract, compile source or pick prebuilt, and hand server WASM modules
+/// to `plugins/`. Unmet dependencies are an error: the start stops.
 pub fn prepare(
     opts: &PrepareOpts,
     mut on_event: impl FnMut(PrepareEvent),
@@ -79,32 +92,38 @@ pub fn prepare(
     std::fs::create_dir_all(&opts.mods_dir)?;
     std::fs::create_dir_all(&opts.cache_dir)?;
     let state = load_state(opts.mods_dir.parent().unwrap_or(&opts.mods_dir))?;
+    let mut enabled = Vec::new();
+    for zip_path in mod_zips(&opts.mods_dir)? {
+        match read_manifest(&zip_path) {
+            Ok(manifest) if !state.is_enabled(manifest.id()) => on_event(PrepareEvent {
+                id: manifest.info.id,
+                message: "disabled".into(),
+            }),
+            Ok(manifest) => enabled.push((zip_path, manifest)),
+            Err(err) => failed(&zip_path, &err, &mut on_event),
+        }
+    }
+    let manifests: Vec<&Manifest> = enabled.iter().map(|(_, m)| m).collect();
+    let problems = deps::check(&manifests, opts.side);
+    if !problems.is_empty() {
+        return Err(ModError::Dependencies(problems));
+    }
     let mut report = PrepareReport::default();
-    let mut zips: Vec<PathBuf> = std::fs::read_dir(&opts.mods_dir)?
-        .filter_map(Result::ok)
-        .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("zip")))
-        .collect();
-    zips.sort();
-    for zip_path in zips {
-        match prepare_one(opts, &state, &zip_path, &mut on_event) {
+    for (zip_path, manifest) in enabled {
+        match prepare_one(opts, manifest, &zip_path, &mut on_event) {
             Ok(Some(prepared)) => {
                 report.steps.extend(prepared.steps.iter().cloned());
                 report.mods.push(prepared);
             }
             Ok(None) => {}
-            Err(err) => {
-                warn!(target: "pumpkin_mod", "{}: {err}", zip_path.display());
-                on_event(PrepareEvent {
-                    id: zip_path
-                        .file_stem()
-                        .unwrap_or_default()
-                        .to_string_lossy()
-                        .into_owned(),
-                    message: err.to_string(),
-                });
-            }
+            Err(err) => failed(&zip_path, &err, &mut on_event),
         }
+    }
+    // A mod that failed to build is missing to those that need it.
+    let prepared: Vec<&Manifest> = report.mods.iter().map(|m| &m.manifest).collect();
+    let problems = deps::check(&prepared, opts.side);
+    if !problems.is_empty() {
+        return Err(ModError::Dependencies(problems));
     }
     report.total_millis = started.elapsed().as_millis();
     info!(
@@ -115,6 +134,30 @@ pub fn prepare(
         if report.mods.len() == 1 { "" } else { "s" }
     );
     Ok(report)
+}
+
+/// Logs a zip that is skipped and tells the overlay.
+fn failed(zip_path: &Path, err: &ModError, on_event: &mut impl FnMut(PrepareEvent)) {
+    warn!(target: "pumpkin_mod", "{}: {err}", zip_path.display());
+    on_event(PrepareEvent {
+        id: zip_path
+            .file_stem()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned(),
+        message: err.to_string(),
+    });
+}
+
+/// `mods_dir/*.zip`, sorted.
+fn mod_zips(mods_dir: &Path) -> Result<Vec<PathBuf>, ModError> {
+    let mut zips: Vec<PathBuf> = std::fs::read_dir(mods_dir)?
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("zip")))
+        .collect();
+    zips.sort();
+    Ok(zips)
 }
 
 fn load_state(game_dir: &Path) -> Result<ModsState, ModError> {
@@ -148,43 +191,36 @@ pub fn extracted_mods(cache_dir: &Path) -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = entries
         .filter_map(Result::ok)
         .map(|e| e.path())
-        .filter(|p| p.is_dir() && p.join("melon-mod.toml").is_file())
+        .filter(|p| p.is_dir() && p.join(MANIFEST).is_file())
         .collect();
     dirs.sort();
     dirs.into_iter()
         .filter(|dir| {
-            let Ok(text) = std::fs::read_to_string(dir.join("melon-mod.toml")) else {
+            let Ok(text) = std::fs::read_to_string(dir.join(MANIFEST)) else {
                 return false;
             };
-            Manifest::parse(&text).is_ok_and(|m| state.is_enabled(&m.id))
+            Manifest::parse(&text).is_ok_and(|m| state.is_enabled(m.id()))
         })
         .collect()
 }
 
 /// List zips and their manifests without compiling.
 pub fn list_mods(mods_dir: &Path) -> Vec<(PathBuf, Result<Manifest, String>)> {
-    let mut out = Vec::new();
-    let Ok(entries) = std::fs::read_dir(mods_dir) else {
-        return out;
-    };
-    let mut zips: Vec<PathBuf> = entries
-        .filter_map(Result::ok)
-        .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("zip")))
-        .collect();
-    zips.sort();
-    for path in zips {
-        let manifest = read_manifest(&path).map_err(|e| e.to_string());
-        out.push((path, manifest));
-    }
-    out
+    mod_zips(mods_dir)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|path| {
+            let manifest = read_manifest(&path).map_err(|e| e.to_string());
+            (path, manifest)
+        })
+        .collect()
 }
 
 fn read_manifest(zip_path: &Path) -> Result<Manifest, ModError> {
     let file = File::open(zip_path)?;
     let mut archive = ZipArchive::new(file)?;
     let mut entry = archive
-        .by_name("melon-mod.toml")
+        .by_name(MANIFEST)
         .map_err(|_| ModError::MissingManifest {
             id: zip_path.display().to_string(),
         })?;
@@ -193,141 +229,101 @@ fn read_manifest(zip_path: &Path) -> Result<Manifest, ModError> {
     Ok(Manifest::parse(&text)?)
 }
 
-#[allow(clippy::too_many_lines)]
 fn prepare_one(
     opts: &PrepareOpts,
-    state: &ModsState,
+    manifest: Manifest,
     zip_path: &Path,
     on_event: &mut impl FnMut(PrepareEvent),
 ) -> Result<Option<PreparedMod>, ModError> {
-    let manifest = read_manifest(zip_path)?;
-    if !state.is_enabled(&manifest.id) {
+    let Some(runs) = manifest.info.side.overlap(opts.side) else {
+        return Ok(None);
+    };
+    let id = manifest.id().to_owned();
+    let event = |on_event: &mut dyn FnMut(PrepareEvent), message: String| {
         on_event(PrepareEvent {
-            id: manifest.id,
-            message: "disabled".into(),
+            id: id.clone(),
+            message,
         });
-        return Ok(None);
-    }
-    let want_server = opts.side.on_server() && manifest.side.on_server();
-    let want_client = opts.side.on_client() && manifest.side.on_client();
-    if !want_server && !want_client {
-        return Ok(None);
-    }
-
-    on_event(PrepareEvent {
-        id: manifest.id.clone(),
-        message: "extract".into(),
-    });
-    let hash = sha256_file(zip_path)?;
-    let extracted = opts
-        .cache_dir
-        .join(format!("{}-{}", manifest.id, manifest.version));
-    let stamp = extracted.join(".zipsha");
+    };
+    event(on_event, "extract".into());
     let mut steps = Vec::new();
-    let extract_started = Instant::now();
-    let cached_extract = stamp.is_file()
-        && std::fs::read_to_string(&stamp).is_ok_and(|s| s.trim() == hash)
-        && extracted.join("melon-mod.toml").is_file();
-    if !cached_extract {
-        if extracted.exists() {
-            std::fs::remove_dir_all(&extracted)?;
-        }
-        extract_zip(zip_path, &extracted)?;
-        std::fs::write(&stamp, &hash)?;
+    let extracted = extract_cached(opts, &manifest, zip_path, &mut steps)?;
+    let issues = content_issues(&manifest, &extracted);
+    if !issues.is_empty() {
+        return Err(ModError::Contents { id, issues });
     }
-    steps.push(TimedStep {
-        id: manifest.id.clone(),
-        step: "extract".into(),
-        millis: extract_started.elapsed().as_millis(),
-        cached: cached_extract,
-    });
 
-    let host = host_triple();
-    let mut native_lib = prebuilt_lib(&extracted, &manifest.id, host);
-    let mut server_wasm = existing_wasm(&extracted, "server.wasm");
-    let client_wasm = existing_wasm(&extracted, "client.wasm");
-    let load_wasm = existing_wasm(&extracted, "load.wasm");
-
-    if opts.compile_source && extracted.join("src").join("Cargo.toml").is_file() {
-        let crate_dir = extracted.join("src");
-        if native_lib.is_none() && !is_wasm(host) {
-            on_event(PrepareEvent {
-                id: manifest.id.clone(),
-                message: format!("rustc {host}"),
-            });
-            let (path, millis, cached) =
-                compile_or_cache(&crate_dir, &manifest.id, host, &opts.cache_dir)?;
-            native_lib = Some(path);
-            steps.push(TimedStep {
-                id: manifest.id.clone(),
-                step: format!("rustc {host}"),
-                millis,
-                cached,
-            });
-        }
-        if server_wasm.is_none() {
-            on_event(PrepareEvent {
-                id: manifest.id.clone(),
-                message: "rustc wasm32-wasip2".into(),
-            });
-            match compile_or_cache(&crate_dir, &manifest.id, "wasm32-wasip2", &opts.cache_dir) {
-                Ok((path, millis, cached)) => {
-                    server_wasm = Some(path);
-                    steps.push(TimedStep {
-                        id: manifest.id.clone(),
-                        step: "rustc wasm32-wasip2".into(),
-                        millis,
-                        cached,
-                    });
+    let native_lib = match &manifest.provides.native {
+        None => None,
+        Some(native) => {
+            let host = host_triple();
+            let prebuilt = native
+                .prebuilt_triples()
+                .any(|t| t == host)
+                .then(|| prebuilt_lib(&extracted, &id, host))
+                .flatten();
+            match prebuilt {
+                Some(lib) => Some(lib),
+                None if native.source && opts.compile_source && !is_wasm(host) => {
+                    event(on_event, format!("rustc {host}"));
+                    let dest = opts.cache_dir.join(&id).join(host);
+                    let (lib, step) =
+                        compile_or_cache(&manifest, &extracted.join("src"), &id, host, &dest)?;
+                    steps.push(step);
+                    Some(lib)
                 }
-                Err(err) => {
-                    warn!(
-                        target: "pumpkin_mod",
-                        "{}: wasm compile skipped: {err}",
-                        manifest.id
-                    );
-                    on_event(PrepareEvent {
-                        id: manifest.id.clone(),
-                        message: format!("wasm skipped: {err}"),
+                None => {
+                    return Err(ModError::MissingPrebuilt {
+                        triple: host.to_owned(),
+                        path: zip_path.to_path_buf(),
                     });
                 }
             }
         }
-    }
+    };
 
-    if let (Some(plugins), Some(wasm)) = (&opts.plugins_dir, &server_wasm)
-        && want_server
-    {
-        std::fs::create_dir_all(plugins)?;
-        let dest = plugins.join(format!("{}.wasm", manifest.id));
-        std::fs::copy(wasm, dest)?;
-    }
-
-    if matches!(manifest.code, CodeKind::Prebuilt) && native_lib.is_none() && want_server {
-        return Err(ModError::MissingPrebuilt {
-            triple: host.to_owned(),
-            path: zip_path.to_path_buf(),
+    let mut wasm = Vec::new();
+    for (side, name) in manifest.provides.wasm.iter() {
+        if !runs.covers(side) {
+            continue;
+        }
+        let dir = extracted.join("wasm").join(side.name());
+        let file = dir.join(format!("{name}.wasm"));
+        let path = if file.is_file() {
+            file
+        } else if opts.compile_source {
+            event(on_event, format!("rustc {WASM_TRIPLE} {name}"));
+            let dest = opts.cache_dir.join(&id).join(WASM_TRIPLE).join(side.name());
+            let (path, step) = compile_or_cache(&manifest, &dir.join(name), name, WASM_TRIPLE, &dest)?;
+            steps.push(step);
+            path
+        } else {
+            return Err(ModError::message(format!(
+                "mod '{id}': wasm/{}/{name} is source and compiling is off",
+                side.name()
+            )));
+        };
+        wasm.push(PreparedWasm {
+            side,
+            name: name.to_owned(),
+            path,
         });
+    }
+
+    // Until the bundle loader exists, Pumpkin's plugin loader runs the
+    // server modules, one plugin each.
+    if let Some(plugins) = &opts.plugins_dir {
+        for module in wasm.iter().filter(|m| m.side == Side::Server) {
+            std::fs::create_dir_all(plugins)?;
+            let dest = plugins.join(format!("{id}.{}.wasm", module.name));
+            std::fs::copy(&module.path, dest)?;
+        }
     }
 
     for step in &steps {
-        info!(
-            target: "pumpkin_mod",
-            "{} {}: {}ms{}",
-            step.id,
-            step.step,
-            step.millis,
-            if step.cached { " (cache)" } else { "" }
-        );
-        on_event(PrepareEvent {
-            id: step.id.clone(),
-            message: format!(
-                "{} {}ms{}",
-                step.step,
-                step.millis,
-                if step.cached { " (cache)" } else { "" }
-            ),
-        });
+        let cache = if step.cached { " (cache)" } else { "" };
+        info!(target: "pumpkin_mod", "{} {}: {}ms{cache}", step.id, step.step, step.millis);
+        event(on_event, format!("{} {}ms{cache}", step.step, step.millis));
     }
 
     Ok(Some(PreparedMod {
@@ -335,25 +331,158 @@ fn prepare_one(
         zip_path: zip_path.to_path_buf(),
         extracted,
         native_lib,
-        server_wasm,
-        client_wasm,
-        load_wasm,
+        wasm,
         steps,
     }))
 }
 
+/// The zip extracted to `mods/.cache/<id>-<version>`, again only when its
+/// hash changed.
+fn extract_cached(
+    opts: &PrepareOpts,
+    manifest: &Manifest,
+    zip_path: &Path,
+    steps: &mut Vec<TimedStep>,
+) -> Result<PathBuf, ModError> {
+    let hash = sha256_file(zip_path)?;
+    let extracted = opts
+        .cache_dir
+        .join(format!("{}-{}", manifest.id(), manifest.info.version));
+    let stamp = extracted.join(".zipsha");
+    let started = Instant::now();
+    let cached = stamp.is_file()
+        && std::fs::read_to_string(&stamp).is_ok_and(|s| s.trim() == hash)
+        && extracted.join(MANIFEST).is_file();
+    if !cached {
+        if extracted.exists() {
+            std::fs::remove_dir_all(&extracted)?;
+        }
+        extract_zip(zip_path, &extracted)?;
+        std::fs::write(&stamp, &hash)?;
+    }
+    steps.push(TimedStep {
+        id: manifest.id().to_owned(),
+        step: "extract".into(),
+        millis: started.elapsed().as_millis(),
+        cached,
+    });
+    Ok(extracted)
+}
+
+/// Where the extracted zip and its `[provides]` disagree; empty when they
+/// match.
+pub(crate) fn content_issues(manifest: &Manifest, dir: &Path) -> Vec<String> {
+    let mut issues = Vec::new();
+    let provides = &manifest.provides;
+    for (declared, folder, key) in [
+        (provides.assets, "assets", "assets"),
+        (provides.datapack, "data", "datapack"),
+    ] {
+        match (declared, dir.join(folder).is_dir()) {
+            (true, false) => issues.push(format!("[provides] {key} is set, but {folder}/ is missing")),
+            (false, true) => issues.push(format!("{folder}/ is there, but [provides] {key} is not set")),
+            _ => {}
+        }
+    }
+    if let Some(icon) = &manifest.info.icon
+        && !dir.join(icon).is_file()
+    {
+        issues.push(format!("[mod] icon {icon} is missing"));
+    }
+    let src = dir.join("src").join("Cargo.toml").is_file();
+    match &provides.native {
+        None if src || dir.join("native").exists() => {
+            issues.push("src/ or native/ is there, but [provides.native] is not".into());
+        }
+        None => {}
+        Some(native) => {
+            if native.source && !src {
+                issues.push("[provides.native] source needs src/Cargo.toml".into());
+            }
+            let listed: Vec<&str> = native.prebuilt_triples().collect();
+            for triple in &listed {
+                if prebuilt_lib(dir, manifest.id(), triple).is_none() {
+                    let lib = lib_file_name(manifest.id(), triple);
+                    issues.push(format!("[provides.native] prebuilt needs native/{triple}/{lib}"));
+                }
+            }
+            for name in dir_names(&dir.join("native")) {
+                if !listed.contains(&name.as_str()) {
+                    issues.push(format!("native/{name} is not in [provides.native] prebuilt"));
+                }
+            }
+        }
+    }
+    wasm_issues(manifest, &dir.join("wasm"), &mut issues);
+    issues
+}
+
+/// `wasm/<side>/` holds the declared modules, built or as a crate, and
+/// nothing else.
+fn wasm_issues(manifest: &Manifest, wasm: &Path, issues: &mut Vec<String>) {
+    let modules = &manifest.provides.wasm;
+    for name in dir_names(wasm) {
+        if name != "client" && name != "server" {
+            issues.push(format!("wasm/{name}: modules go in wasm/client/ or wasm/server/"));
+        }
+    }
+    for (side, list) in [(Side::Client, &modules.client), (Side::Server, &modules.server)] {
+        let dir = wasm.join(side.name());
+        for name in list {
+            let built = dir.join(format!("{name}.wasm")).is_file();
+            if !built && !dir.join(name).join("Cargo.toml").is_file() {
+                issues.push(format!(
+                    "[provides.wasm] {} module {name} needs wasm/{}/{name}.wasm or its crate",
+                    side.name(),
+                    side.name()
+                ));
+            }
+        }
+        for entry in dir_names(&dir) {
+            let module = entry.strip_suffix(".wasm").unwrap_or(&entry);
+            if !list.iter().any(|n| n == module) {
+                issues.push(format!(
+                    "wasm/{}/{entry} is not in [provides.wasm] {}",
+                    side.name(),
+                    side.name()
+                ));
+            }
+        }
+    }
+}
+
+/// The names in `dir`, none when it is missing.
+fn dir_names(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+/// The crate at `crate_dir` built as `name` for `triple` into `dest_dir`,
+/// or the copy there when the source is unchanged.
 fn compile_or_cache(
+    manifest: &Manifest,
     crate_dir: &Path,
-    id: &str,
+    name: &str,
     triple: &str,
-    cache_dir: &Path,
-) -> Result<(PathBuf, u128, bool), ModError> {
-    let dest_dir = cache_dir.join(id).join(triple);
-    std::fs::create_dir_all(&dest_dir)?;
+    dest_dir: &Path,
+) -> Result<(PathBuf, TimedStep), ModError> {
+    std::fs::create_dir_all(dest_dir)?;
     let dest = if is_wasm(triple) {
-        dest_dir.join("server.wasm")
+        dest_dir.join(format!("{name}.wasm"))
     } else {
-        dest_dir.join(lib_file_name(id, triple))
+        dest_dir.join(lib_file_name(name, triple))
+    };
+    let step = |millis, cached| TimedStep {
+        id: manifest.id().to_owned(),
+        step: format!("rustc {triple} {name}"),
+        millis,
+        cached,
     };
     let src_hash = hash_tree(crate_dir)?;
     let stamp = dest_dir.join(".srchash");
@@ -361,13 +490,23 @@ fn compile_or_cache(
         && stamp.is_file()
         && std::fs::read_to_string(&stamp).is_ok_and(|s| s == src_hash)
     {
-        return Ok((dest, 0, true));
+        return Ok((dest, step(0, true)));
+    }
+    if let Some(need) = min_rustc(manifest.info.api) {
+        let found = rustc_version(crate_dir);
+        if found.as_ref().is_none_or(|found| *found < need) {
+            return Err(ModError::RustcTooOld {
+                id: manifest.id().to_owned(),
+                need,
+                found,
+            });
+        }
     }
     let started = Instant::now();
-    let artifact = compile_crate(crate_dir, id, triple)?;
+    let artifact = compile_crate(crate_dir, name, triple)?;
     std::fs::copy(&artifact, &dest)?;
     std::fs::write(stamp, src_hash)?;
-    Ok((dest, started.elapsed().as_millis(), false))
+    Ok((dest, step(started.elapsed().as_millis(), false)))
 }
 
 fn prebuilt_lib(extracted: &Path, id: &str, triple: &str) -> Option<PathBuf> {
@@ -375,11 +514,6 @@ fn prebuilt_lib(extracted: &Path, id: &str, triple: &str) -> Option<PathBuf> {
         .join("native")
         .join(triple)
         .join(lib_file_name(id, triple));
-    path.is_file().then_some(path)
-}
-
-fn existing_wasm(extracted: &Path, name: &str) -> Option<PathBuf> {
-    let path = extracted.join("wasm").join(name);
     path.is_file().then_some(path)
 }
 
@@ -460,116 +594,223 @@ mod tests {
     use zip::ZipWriter;
     use zip::write::SimpleFileOptions;
 
+    /// A manifest for `id` with `extra` lines in `[mod]` and `tables` after it.
+    fn manifest(id: &str, extra: &str, tables: &str) -> String {
+        format!(
+            "[mod]\nid = \"{id}\"\nversion = \"0.1.0\"\napi = 1\n{extra}\n{tables}\n[origin]\nai = \"none\"\n"
+        )
+    }
+
+    /// `mods/<id>.zip` in `game` holding `files`.
+    fn write_zip(game: &Path, id: &str, files: &[(&str, &[u8])]) -> PathBuf {
+        let mods = game.join("mods");
+        std::fs::create_dir_all(&mods).unwrap();
+        let zip_path = mods.join(format!("{id}.zip"));
+        let mut zip = ZipWriter::new(File::create(&zip_path).unwrap());
+        for (name, bytes) in files {
+            zip.start_file(*name, SimpleFileOptions::default()).unwrap();
+            zip.write_all(bytes).unwrap();
+        }
+        zip.finish().unwrap();
+        zip_path
+    }
+
+    fn opts(game: &Path) -> PrepareOpts {
+        PrepareOpts {
+            compile_source: false,
+            ..PrepareOpts::for_game_dir(game)
+        }
+    }
+
     #[test]
     fn content_zip_extracts_without_rustc() {
         let dir = tempfile::tempdir().unwrap();
-        let game = dir.path();
-        let mods = game.join("mods");
-        std::fs::create_dir_all(&mods).unwrap();
-        let zip_path = mods.join("hello.zip");
-        let file = File::create(&zip_path).unwrap();
-        let mut zip = ZipWriter::new(file);
-        let options = SimpleFileOptions::default();
-        zip.start_file("melon-mod.toml", options).unwrap();
-        zip.write_all(b"id = \"hello\"\nversion = \"0.1.0\"\n")
-            .unwrap();
-        zip.start_file("data/hello/note.txt", options).unwrap();
-        zip.write_all(b"hi").unwrap();
-        zip.finish().unwrap();
-
-        let report = prepare(&PrepareOpts::for_game_dir(game), |_| {}).unwrap();
-        assert_eq!(report.mods.len(), 1);
-        assert_eq!(report.mods[0].manifest.id, "hello");
-        assert!(
-            report.mods[0]
-                .extracted
-                .join("data/hello/note.txt")
-                .is_file()
+        let toml = manifest("hello", "", "[provides]\ndatapack = true\n");
+        write_zip(
+            dir.path(),
+            "hello",
+            &[(MANIFEST, toml.as_bytes()), ("data/hello/note.txt", b"hi")],
         );
-        assert!(report.total_millis < 60_000);
+        let report = prepare(&opts(dir.path()), |_| {}).unwrap();
+        assert_eq!(report.mods.len(), 1);
+        assert_eq!(report.mods[0].manifest.id(), "hello");
+        assert!(report.mods[0].extracted.join("data/hello/note.txt").is_file());
     }
 
     #[test]
     fn pack_dir_writes_a_zip_with_manifest() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("hello");
-        std::fs::create_dir_all(&root).unwrap();
+        std::fs::create_dir_all(root.join("assets/hello")).unwrap();
         std::fs::write(
-            root.join("melon-mod.toml"),
-            "id = \"hello\"\nversion = \"1.0.0\"\n",
+            root.join(MANIFEST),
+            manifest("hello", "", "[provides]\nassets = true\n"),
         )
         .unwrap();
-        std::fs::create_dir_all(root.join("assets/hello")).unwrap();
         std::fs::write(root.join("assets/hello/a.txt"), "x").unwrap();
         let out = dir.path().join("hello.zip");
         pack_dir(&root, &out, &[]).unwrap();
-        assert!(out.is_file());
-        let m = read_manifest(&out).unwrap();
-        assert_eq!(m.id, "hello");
+        assert_eq!(read_manifest(&out).unwrap().id(), "hello");
     }
 
     #[test]
     fn stealframe_assets_extract() {
         let dir = tempfile::tempdir().unwrap();
-        let game = dir.path();
-        let mods = game.join("mods");
-        std::fs::create_dir_all(&mods).unwrap();
-        let zip_path = mods.join("hello.zip");
-        let file = File::create(&zip_path).unwrap();
-        let mut zip = ZipWriter::new(file);
-        let options = SimpleFileOptions::default();
-        zip.start_file("melon-mod.toml", options).unwrap();
-        zip.write_all(b"id = \"hello\"\nversion = \"0.1.0\"\n")
-            .unwrap();
-        zip.start_file("assets/hello/blockstates/stealframe.json", options)
-            .unwrap();
-        zip.write_all(br#"{"variants":{"":{"model":"hello:block/stealframe"}}}"#)
-            .unwrap();
-        zip.start_file("assets/hello/models/block/stealframe.json", options)
-            .unwrap();
-        zip.write_all(
-            br#"{"parent":"minecraft:block/cube_all","textures":{"all":"hello:block/stealframe"}}"#,
-        )
-        .unwrap();
-        zip.start_file("assets/hello/lang/en_us.json", options)
-            .unwrap();
-        zip.write_all(br#"{"block.hello.stealframe":"Stealframe"}"#)
-            .unwrap();
-        zip.start_file("data/hello/blocks/stealframe.json", options)
-            .unwrap();
-        zip.write_all(br#"{"id":"hello:stealframe","name":"Stealframe"}"#)
-            .unwrap();
-        zip.finish().unwrap();
-
-        let report = prepare(&PrepareOpts::for_game_dir(game), |_| {}).unwrap();
+        let toml = manifest("hello", "", "[provides]\nassets = true\ndatapack = true\n");
+        write_zip(
+            dir.path(),
+            "hello",
+            &[
+                (MANIFEST, toml.as_bytes()),
+                (
+                    "assets/hello/blockstates/stealframe.json",
+                    br#"{"variants":{"":{"model":"hello:block/stealframe"}}}"#,
+                ),
+                (
+                    "assets/hello/lang/en_us.json",
+                    br#"{"block.hello.stealframe":"Stealframe"}"#,
+                ),
+                (
+                    "data/hello/blocks/stealframe.json",
+                    br#"{"id":"hello:stealframe","name":"Stealframe"}"#,
+                ),
+            ],
+        );
+        let report = prepare(&opts(dir.path()), |_| {}).unwrap();
         let extracted = &report.mods[0].extracted;
-        assert!(
-            extracted
-                .join("assets/hello/blockstates/stealframe.json")
-                .is_file()
-        );
-        assert!(
-            extracted
-                .join("data/hello/blocks/stealframe.json")
-                .is_file()
-        );
-        let lang = std::fs::read_to_string(extracted.join("assets/hello/lang/en_us.json")).unwrap();
-        assert!(lang.contains("stealframe"), "{lang}");
+        assert!(extracted.join("assets/hello/blockstates/stealframe.json").is_file());
+        assert!(extracted.join("data/hello/blocks/stealframe.json").is_file());
     }
 
     #[test]
     fn extracted_mods_lists_enabled_cache() {
         let dir = tempfile::tempdir().unwrap();
-        let game = dir.path();
-        let cache = game.join("mods").join(".cache");
+        let cache = dir.path().join("mods").join(".cache");
         let hello = cache.join("hello-0.1.0");
         std::fs::create_dir_all(&hello).unwrap();
-        std::fs::write(
-            hello.join("melon-mod.toml"),
-            "id = \"hello\"\nversion = \"0.1.0\"\n",
-        )
-        .unwrap();
-        let listed = extracted_mods(&cache);
-        assert_eq!(listed, vec![hello]);
+        std::fs::write(hello.join(MANIFEST), manifest("hello", "", "")).unwrap();
+        assert_eq!(extracted_mods(&cache), vec![hello]);
+    }
+
+    #[test]
+    fn contents_must_match_the_manifest() {
+        let dir = tempfile::tempdir().unwrap();
+        let toml = manifest(
+            "hello",
+            "",
+            "[provides]\nassets = true\n[provides.native]\n[provides.wasm]\nserver = [\"logic\"]\n",
+        );
+        write_zip(
+            dir.path(),
+            "hello",
+            &[
+                (MANIFEST, toml.as_bytes()),
+                ("data/hello/x.json", b"{}"),
+                ("wasm/server.wasm", b""),
+            ],
+        );
+        let mut messages = Vec::new();
+        let report = prepare(&opts(dir.path()), |e| messages.push(e.message)).unwrap();
+        assert!(report.mods.is_empty());
+        let message = messages.last().unwrap();
+        for expected in [
+            "assets/ is missing",
+            "data/ is there",
+            "needs src/Cargo.toml",
+            "module logic needs",
+            "wasm/server.wasm",
+        ] {
+            assert!(message.contains(expected), "{expected}: {message}");
+        }
+    }
+
+    #[test]
+    fn a_listed_prebuilt_lib_is_taken_before_source() {
+        let dir = tempfile::tempdir().unwrap();
+        let host = host_triple();
+        let toml = manifest("hello", "", &format!("[provides.native]\nprebuilt = [\"{host}\"]\n"));
+        let lib = format!("native/{host}/{}", lib_file_name("hello", host));
+        write_zip(
+            dir.path(),
+            "hello",
+            &[
+                (MANIFEST, toml.as_bytes()),
+                ("src/Cargo.toml", b"[package]\nname = \"broken\"\n"),
+                (lib.as_str(), b"lib"),
+            ],
+        );
+        // Compiling on: the broken crate would fail if it were built.
+        let report = prepare(&PrepareOpts::for_game_dir(dir.path()), |_| {}).unwrap();
+        let native = report.mods[0].native_lib.as_ref().unwrap();
+        assert!(native.ends_with(lib_file_name("hello", host)));
+        assert!(native.starts_with(&report.mods[0].extracted));
+    }
+
+    #[test]
+    fn source_without_rustc_or_prebuilt_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let toml = manifest("hello", "", "[provides.native]\n");
+        write_zip(
+            dir.path(),
+            "hello",
+            &[(MANIFEST, toml.as_bytes()), ("src/Cargo.toml", b"")],
+        );
+        let mut messages = Vec::new();
+        let report = prepare(&opts(dir.path()), |e| messages.push(e.message)).unwrap();
+        assert!(report.mods.is_empty());
+        assert!(messages.last().unwrap().contains("no native library"), "{messages:?}");
+    }
+
+    #[test]
+    fn server_modules_go_to_plugins_one_each() {
+        let dir = tempfile::tempdir().unwrap();
+        let toml = manifest(
+            "hello",
+            "",
+            "[provides.wasm]\nclient = [\"hud\"]\nserver = [\"logic\", \"gen\"]\n",
+        );
+        write_zip(
+            dir.path(),
+            "hello",
+            &[
+                (MANIFEST, toml.as_bytes()),
+                ("wasm/client/hud.wasm", b"c"),
+                ("wasm/server/logic.wasm", b"l"),
+                ("wasm/server/gen.wasm", b"g"),
+            ],
+        );
+        let opts = PrepareOpts {
+            side: Side::Server,
+            ..opts(dir.path())
+        };
+        let report = prepare(&opts, |_| {}).unwrap();
+        let names: Vec<&str> = report.mods[0].wasm.iter().map(|m| m.name.as_str()).collect();
+        assert_eq!(names, ["logic", "gen"]);
+        let plugins = dir.path().join("plugins");
+        assert!(plugins.join("hello.logic.wasm").is_file());
+        assert!(plugins.join("hello.gen.wasm").is_file());
+        assert!(!plugins.join("hello.hud.wasm").exists());
+    }
+
+    #[test]
+    fn an_unmet_dependency_stops_the_start() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = manifest("app", "", "[dependencies]\nlib = \"^1\"\n");
+        write_zip(dir.path(), "app", &[(MANIFEST, app.as_bytes())]);
+        let err = prepare(&opts(dir.path()), |_| {}).unwrap_err();
+        assert!(matches!(err, ModError::Dependencies(_)), "{err}");
+        assert!(err.to_string().contains("app needs lib ^1"), "{err}");
+    }
+
+    #[test]
+    fn a_dependency_that_fails_to_prepare_stops_the_start() {
+        let dir = tempfile::tempdir().unwrap();
+        // `lib` says it has assets but ships none.
+        let lib = manifest("lib", "", "[provides]\nassets = true\n");
+        let app = manifest("app", "", "[dependencies]\nlib = \"*\"\n");
+        write_zip(dir.path(), "lib", &[(MANIFEST, lib.as_bytes())]);
+        write_zip(dir.path(), "app", &[(MANIFEST, app.as_bytes())]);
+        let err = prepare(&opts(dir.path()), |_| {}).unwrap_err();
+        assert!(matches!(err, ModError::Dependencies(_)), "{err}");
     }
 }
