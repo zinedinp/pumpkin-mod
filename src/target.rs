@@ -136,6 +136,18 @@ pub fn is_wasm(triple: &str) -> bool {
     triple.starts_with("wasm32")
 }
 
+/// The WASI target a module crate builds for: `wasm32-wasip3` when it uses
+/// plugin API 0.2 (async component model), else `wasm32-wasip2`.
+#[must_use]
+pub fn wasm_triple(crate_dir: &std::path::Path) -> &'static str {
+    let manifest = std::fs::read_to_string(crate_dir.join("Cargo.toml")).unwrap_or_default();
+    if manifest.contains("pumpkin-plugin-api-v0_2") {
+        "wasm32-wasip3"
+    } else {
+        "wasm32-wasip2"
+    }
+}
+
 /// The oldest rustc per host API (`[mod] api`) that mod source must build
 /// with. Separate from this crate's own `rust-version`, which follows the
 /// hosts' toolchains.

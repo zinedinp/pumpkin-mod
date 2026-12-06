@@ -12,7 +12,6 @@ use tracing::{info, warn};
 use zip::ZipArchive;
 
 const MANIFEST: &str = "melon-mod.toml";
-const WASM_TRIPLE: &str = "wasm32-wasip2";
 
 /// One timed step for the loading screen / server log.
 #[derive(Debug, Clone)]
@@ -306,9 +305,10 @@ fn prepare_one(
         let path = if file.is_file() {
             file
         } else if opts.compile_source {
-            event(on_event, format!("rustc {WASM_TRIPLE} {name}"));
-            let dest = opts.cache_dir.join(&id).join(WASM_TRIPLE).join(side.name());
-            let (path, step) = compile_or_cache(&manifest, &dir.join(name), name, WASM_TRIPLE, &dest)?;
+            let triple = crate::target::wasm_triple(&dir.join(name));
+            event(on_event, format!("rustc {triple} {name}"));
+            let dest = opts.cache_dir.join(&id).join(triple).join(side.name());
+            let (path, step) = compile_or_cache(&manifest, &dir.join(name), name, triple, &dest)?;
             steps.push(step);
             path
         } else {
