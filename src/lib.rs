@@ -15,6 +15,7 @@ pub mod manifest;
 pub mod pack;
 pub mod prepare;
 pub mod target;
+pub mod wit;
 
 #[cfg(feature = "host")]
 pub use activate::{activate, register_data};

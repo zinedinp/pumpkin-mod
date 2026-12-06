@@ -9,6 +9,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
+name = "anyhow"
+version = "1.0.105"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
+
+[[package]]
 name = "atomic-waker"
 version = "1.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -395,6 +401,9 @@ name = "hashbrown"
 version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
+dependencies = [
+ "foldhash",
+]
 
 [[package]]
 name = "hex"
@@ -590,6 +599,12 @@ dependencies = [
  "zerotrie",
  "zerovec",
 ]
+
+[[package]]
+name = "id-arena"
+version = "2.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3d3067d79b975e8844ca9eb072e16b31c3c1c36928edf9c6789548c524d0d954"
 
 [[package]]
 name = "idna"
@@ -902,6 +917,7 @@ dependencies = [
 [[package]]
 name = "pumpkin-codecs"
 version = "0.2.2+26.3-26.63"
+source = "git+https://github.com/zinedinp/Pumpkin?branch=mod-zip#b71431d14294cf767ab7a66e76d6db3b249722f0"
 dependencies = [
  "serde_json",
  "tracing",
@@ -910,6 +926,7 @@ dependencies = [
 [[package]]
 name = "pumpkin-data"
 version = "0.2.2+26.3-26.63"
+source = "git+https://github.com/zinedinp/Pumpkin?branch=mod-zip#b71431d14294cf767ab7a66e76d6db3b249722f0"
 dependencies = [
  "crc32c",
  "flate2",
@@ -941,12 +958,14 @@ dependencies = [
  "thiserror",
  "toml",
  "tracing",
+ "wit-parser",
  "zip",
 ]
 
 [[package]]
 name = "pumpkin-nbt"
 version = "0.2.2+26.3-26.63"
+source = "git+https://github.com/zinedinp/Pumpkin?branch=mod-zip#b71431d14294cf767ab7a66e76d6db3b249722f0"
 dependencies = [
  "bytes",
  "flate2",
@@ -959,6 +978,7 @@ dependencies = [
 [[package]]
 name = "pumpkin-util"
 version = "0.2.2+26.3-26.63"
+source = "git+https://github.com/zinedinp/Pumpkin?branch=mod-zip#b71431d14294cf767ab7a66e76d6db3b249722f0"
 dependencies = [
  "bytes",
  "colored",
@@ -1737,6 +1757,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "wasmparser"
+version = "0.263.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4f5fa0a054ae153606df820eb0a84213e28cda41bbe04ba2628e71b6ba100fcb"
+dependencies = [
+ "bitflags",
+ "semver",
+]
+
+[[package]]
 name = "web-sys"
 version = "0.3.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1857,6 +1887,22 @@ name = "winnow"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
+
+[[package]]
+name = "wit-parser"
+version = "0.263.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "874d6ce9db4261cb66980ab14f3da066b24292497b6f46f988c0d1b9b27913f3"
+dependencies = [
+ "anyhow",
+ "hashbrown 0.17.1",
+ "id-arena",
+ "indexmap",
+ "log",
+ "semver",
+ "unicode-ident",
+ "wasmparser",
+]
 
 [[package]]
 name = "writeable"

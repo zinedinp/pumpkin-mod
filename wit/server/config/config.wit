@@ -1,0 +1,22 @@
+package mod-server:config@0.2.0;
+
+/// The config values of the zip mod a module belongs to, as its
+/// `config.toml` declares them and `config/<id>.toml` sets them. A config
+/// screen that saves changes them at once.
+///
+/// Client counterpart: `wit/client/config/config.wit`.
+interface config {
+    /// An option's value. Choices, colours (`#rrggbb`) and keys are text.
+    variant value {
+        boolean(bool),
+        integer(s64),
+        float(f64),
+        text(string),
+        texts(list<string>),
+        integers(list<s64>),
+        floats(list<f64>),
+    }
+
+    /// The value of option `id`; none for an option the mod does not have.
+    get: func(id: string) -> option<value>;
+}

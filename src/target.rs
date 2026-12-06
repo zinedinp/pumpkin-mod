@@ -3,7 +3,7 @@
 pub struct Target {
     /// CLI alias (`linux-x64`, `wasm`, `host`).
     pub alias: &'static str,
-    /// rustc triple, or `wasm32-wasip2`.
+    /// rustc triple, or `wasm32-wasip3`.
     pub triple: &'static str,
 }
 
@@ -30,7 +30,7 @@ pub const TARGETS: &[Target] = &[
     },
     Target {
         alias: "wasm",
-        triple: "wasm32-wasip2",
+        triple: "wasm32-wasip3",
     },
 ];
 
@@ -137,11 +137,13 @@ pub fn is_wasm(triple: &str) -> bool {
 }
 
 /// The WASI target a module crate builds for: `wasm32-wasip3` when it uses
-/// plugin API 0.2 (async component model), else `wasm32-wasip2`.
+/// API 0.2 (the mod API's guest crates or plugin API 0.2, async component
+/// model), else `wasm32-wasip2` (plugin API 0.1).
 #[must_use]
 pub fn wasm_triple(crate_dir: &std::path::Path) -> &'static str {
     let manifest = std::fs::read_to_string(crate_dir.join("Cargo.toml")).unwrap_or_default();
-    if manifest.contains("pumpkin-plugin-api-v0_2") {
+    let v0_2 = ["pumpkin-mod-client", "pumpkin-mod-server", "pumpkin-plugin-api-v0_2"];
+    if v0_2.iter().any(|name| manifest.contains(name)) {
         "wasm32-wasip3"
     } else {
         "wasm32-wasip2"

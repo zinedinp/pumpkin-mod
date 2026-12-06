@@ -79,7 +79,8 @@ impl Side {
     }
 }
 
-/// Permission names; the network, http, fs and sys ones are Pumpkin's.
+/// Permission names; the network, http, fs and sys ones are Pumpkin's, the
+/// client ones gate `wit/client/player/player.wit` `actions`.
 const PERMISSIONS: &[&str] = &[
     "network.dns",
     "network.tcp",
@@ -100,6 +101,8 @@ const PERMISSIONS: &[&str] = &[
     "sys.info.ram",
     "sys.info.os",
     "server.remote",
+    "client.command",
+    "client.inventory",
 ];
 
 /// One variable: `sys.env.<NAME>`.

@@ -1,0 +1,21 @@
+package mod-client:config@0.2.0;
+
+/// The config values of the zip mod a client module belongs to. Read live:
+/// the config screen changes them at once.
+///
+/// Server counterpart: `wit/server/config/config.wit`.
+interface config {
+    /// An option's value. Choices, colours (`#rrggbb`) and keys are text.
+    variant value {
+        boolean(bool),
+        integer(s64),
+        float(f64),
+        text(string),
+        texts(list<string>),
+        integers(list<s64>),
+        floats(list<f64>),
+    }
+
+    /// The value of option `id`; none for an option the mod does not have.
+    get: func(id: string) -> option<value>;
+}

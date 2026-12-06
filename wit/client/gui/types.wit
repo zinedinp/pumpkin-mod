@@ -1,0 +1,29 @@
+package mod-client:gui@0.2.0;
+
+/// Shared GUI types; units are GUI pixels.
+interface types {
+    record rect {
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+    }
+
+    record size {
+        width: f32,
+        height: f32,
+    }
+
+    enum align {
+        left,
+        center,
+        right,
+    }
+
+    enum direction {
+        right,
+        up,
+        left,
+        down,
+    }
+}

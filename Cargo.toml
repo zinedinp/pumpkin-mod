@@ -27,3 +27,4 @@ host = ["dep:pumpkin-data"]
 
 [dev-dependencies]
 tempfile = { version = "3.27.0", default-features = false }
+wit-parser = { version = "0.264.0", default-features = false, features = ["std"] }

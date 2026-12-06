@@ -1,0 +1,18 @@
+[package]
+name = "pumpkin-mod-client"
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.100.1"
+license = "MIT OR Apache-2.0"
+publish = false
+description = "Guest side of the zip-mod client API (wit/client): the bindings, the module trait and helpers for Melon client modules."
+
+# Its own workspace: it builds for wasm32-wasip3, apart from pumpkin-mod.
+[workspace]
+
+[dependencies]
+wit-bindgen = "0.63"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }

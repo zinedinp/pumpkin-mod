@@ -1,0 +1,23 @@
+[package]
+name = "pumpkin-mod-server"
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.100.1"
+license = "MIT OR Apache-2.0"
+publish = false
+description = "Guest side of the zip-mod server API (wit/server): the Pumpkin plugin API forwarded, plus the mod's own interfaces."
+
+# Its own workspace: it builds for wasm32-wasip3, apart from pumpkin-mod.
+[workspace]
+
+[features]
+# Export look panel lines (`look::register_look!`).
+look = []
+
+[dependencies]
+pumpkin-plugin-api-v0_2 = { git = "https://github.com/zinedinp/Pumpkin", branch = "mod-zip" }
+wit-bindgen = "0.63"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }

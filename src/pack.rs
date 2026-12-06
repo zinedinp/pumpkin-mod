@@ -102,7 +102,7 @@ pub fn default_targets(manifest: &Manifest) -> Vec<&'static str> {
         .map(|n| n.prebuilt_triples().collect())
         .unwrap_or_default();
     if !manifest.provides.wasm.is_empty() {
-        targets.push("wasm32-wasip2");
+        targets.push("wasm32-wasip3");
     }
     targets
 }
