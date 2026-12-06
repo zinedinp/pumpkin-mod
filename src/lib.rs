@@ -10,6 +10,7 @@ pub mod config;
 pub mod deps;
 pub mod error;
 pub mod installed;
+pub mod live;
 pub mod manifest;
 pub mod pack;
 pub mod prepare;
@@ -18,7 +19,7 @@ pub mod target;
 #[cfg(feature = "host")]
 pub use activate::{activate, register_data};
 pub use cabi::{
-    HostVTable, INIT_ABI_MISMATCH, INIT_NULL_HOST, INIT_OK, INIT_REGISTER_FAILED, MAX_ABI_STRING,
+    CFG_MISSING, CFG_NULL, CFG_OK, CFG_TOO_SMALL, CFG_WRONG_TYPE, HostVTable, INIT_ABI_MISMATCH, INIT_NULL_HOST, INIT_OK, INIT_REGISTER_FAILED, MAX_ABI_STRING,
     MAX_LOG, PUMPKIN_MOD_ABI, REG_DUPLICATE, REG_EMPTY_ID, REG_NULL, REG_OK, REG_TOO_LONG,
     RegisteredBlock, load_native, registered_blocks,
 };

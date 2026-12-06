@@ -112,6 +112,7 @@ pub fn prepare(
     for (zip_path, manifest) in enabled {
         match prepare_one(opts, manifest, &zip_path, &mut on_event) {
             Ok(Some(prepared)) => {
+                load_config(opts, &prepared, &mut on_event);
                 report.steps.extend(prepared.steps.iter().cloned());
                 report.mods.push(prepared);
             }
@@ -134,6 +135,19 @@ pub fn prepare(
         if report.mods.len() == 1 { "" } else { "s" }
     );
     Ok(report)
+}
+
+/// Puts the mod's config values where mod code reads them; values that do
+/// not fit are named.
+fn load_config(opts: &PrepareOpts, prepared: &PreparedMod, on_event: &mut impl FnMut(PrepareEvent)) {
+    let game_dir = opts.mods_dir.parent().unwrap_or(&opts.mods_dir);
+    let Some((id, problems)) = crate::live::load(game_dir, &prepared.extracted) else {
+        return;
+    };
+    for problem in problems {
+        warn!(target: "pumpkin_mod", "config of {id}: {problem}");
+        on_event(PrepareEvent { id: id.clone(), message: format!("config: {problem}") });
+    }
 }
 
 /// Logs a zip that is skipped and tells the overlay.
@@ -392,11 +406,12 @@ pub(crate) fn content_issues(manifest: &Manifest, dir: &Path) -> Vec<String> {
             let parsed = std::fs::read_to_string(&schema)
                 .map_err(|e| e.to_string())
                 .and_then(|text| crate::config::ConfigSchema::parse(&text).map_err(|e| e.to_string()));
-            if let Err(e) = parsed {
-                issues.push(e);
+            match parsed {
+                Ok(schema) => ref_issues(dir, Some(&schema), &mut issues),
+                Err(e) => issues.push(e),
             }
         }
-        (false, false) => {}
+        (false, false) => ref_issues(dir, None, &mut issues),
     }
     if let Some(icon) = &manifest.info.icon
         && !dir.join(icon).is_file()
@@ -429,6 +444,40 @@ pub(crate) fn content_issues(manifest: &Manifest, dir: &Path) -> Vec<String> {
     }
     wasm_issues(manifest, &dir.join("wasm"), &mut issues);
     issues
+}
+
+/// Every `{"$config": ...}` in `data/**/*.json` names a value option of `schema`.
+fn ref_issues(dir: &Path, schema: Option<&crate::config::ConfigSchema>, issues: &mut Vec<String>) {
+    let mut stack = vec![dir.join("data")];
+    let mut files = Vec::new();
+    while let Some(folder) = stack.pop() {
+        for entry in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+            } else if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("json")) {
+                files.push(path);
+            }
+        }
+    }
+    files.sort();
+    for path in files {
+        let Some(json) = std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+        else {
+            continue;
+        };
+        let shown = path.strip_prefix(dir).unwrap_or(&path).to_string_lossy().replace('\\', "/");
+        for key in crate::live::config_refs(&json) {
+            let fits = schema
+                .and_then(|s| s.option(&key))
+                .is_some_and(|o| !matches!(o.kind, crate::config::Kind::Label));
+            if !fits {
+                issues.push(format!("{shown}: {} '{key}' is no option of config.toml", crate::live::CONFIG_REF));
+            }
+        }
+    }
 }
 
 /// `wasm/<side>/` holds the declared modules, built or as a crate, and
@@ -649,6 +698,33 @@ mod tests {
         assert_eq!(report.mods.len(), 1);
         assert_eq!(report.mods[0].manifest.id(), "hello");
         assert!(report.mods[0].extracted.join("data/hello/note.txt").is_file());
+    }
+
+    #[test]
+    fn config_values_load_with_the_mod_and_refs_are_checked() {
+        let dir = tempfile::tempdir().unwrap();
+        let toml = manifest("cfgref", "", "[provides]\ndatapack = true\nconfig = true\n");
+        let schema = "[[category]]\nid = \"c\"\nname = \"C\"\n[[category.option]]\nid = \"hardness\"\ntype = \"float\"\nmin = 1\nmax = 9\n";
+        let block = r#"{"id": "cfgref:b", "hardness": {"$config": "hardness"}}"#;
+        write_zip(
+            dir.path(),
+            "cfgref",
+            &[
+                (MANIFEST, toml.as_bytes()),
+                ("config.toml", schema.as_bytes()),
+                ("data/cfgref/blocks/b.json", block.as_bytes()),
+            ],
+        );
+        std::fs::create_dir_all(dir.path().join("config")).unwrap();
+        std::fs::write(dir.path().join("config/cfgref.toml"), "hardness = 2.5\n").unwrap();
+        let report = prepare(&opts(dir.path()), |_| {}).unwrap();
+        assert_eq!(report.mods.len(), 1);
+        assert_eq!(crate::live::value("cfgref", "hardness"), Some(crate::config::Value::Float(2.5)));
+
+        let extracted = &report.mods[0].extracted;
+        std::fs::write(extracted.join("data/cfgref/blocks/c.json"), r#"{"a": {"$config": "nope"}}"#).unwrap();
+        let issues = content_issues(&report.mods[0].manifest, extracted);
+        assert_eq!(issues, ["data/cfgref/blocks/c.json: $config 'nope' is no option of config.toml"]);
     }
 
     #[test]

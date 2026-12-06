@@ -4,6 +4,7 @@
 //! No Rust types cross the line. The vtable is `#[repr(C)]`, `'static`, and
 //! sized so a newer host can grow it without breaking older mods.
 
+use crate::config::Value;
 use crate::error::ModError;
 use libloading::{Library, Symbol};
 use std::path::{Path, PathBuf};
@@ -33,6 +34,17 @@ pub const REG_TOO_LONG: i32 = 3;
 /// `register_block` return: this id was already registered.
 pub const REG_DUPLICATE: i32 = 4;
 
+/// `config_*` return: success.
+pub const CFG_OK: i32 = 0;
+/// `config_*` return: a pointer was null.
+pub const CFG_NULL: i32 = 1;
+/// `config_*` return: no such mod or option (or a mod without config).
+pub const CFG_MISSING: i32 = 2;
+/// `config_*` return: the option holds another type.
+pub const CFG_WRONG_TYPE: i32 = 3;
+/// `config_text` return: `out` is too small; `len` holds the size needed.
+pub const CFG_TOO_SMALL: i32 = 4;
+
 /// Max bytes for ids and display names crossing the ABI.
 pub const MAX_ABI_STRING: usize = 256;
 /// Max bytes accepted by [`host_log`]. Longer buffers are truncated.
@@ -48,6 +60,16 @@ pub struct HostVTable {
     pub size: u32,
     pub log: unsafe extern "C" fn(*const u8, usize),
     pub register_block: unsafe extern "C" fn(*const u8, usize, *const u8, usize) -> i32,
+    /// `(mod id, option id, out)`: a bool option.
+    pub config_bool: unsafe extern "C" fn(*const u8, usize, *const u8, usize, *mut bool) -> i32,
+    /// `(mod id, option id, out)`: an int option.
+    pub config_int: unsafe extern "C" fn(*const u8, usize, *const u8, usize, *mut i64) -> i32,
+    /// `(mod id, option id, out)`: a float option.
+    pub config_float: unsafe extern "C" fn(*const u8, usize, *const u8, usize, *mut f64) -> i32,
+    /// `(mod id, option id, out, cap, len)`: any option as UTF-8 text, list
+    /// entries one per line. Not NUL-terminated.
+    pub config_text:
+        unsafe extern "C" fn(*const u8, usize, *const u8, usize, *mut u8, usize, *mut usize) -> i32,
 }
 
 /// A block the mod registered during `pumpkin_mod_init`.
@@ -62,6 +84,10 @@ const HOST: HostVTable = HostVTable {
     size: size_of::<HostVTable>() as u32,
     log: host_log,
     register_block: host_register_block,
+    config_bool: host_config_bool,
+    config_int: host_config_int,
+    config_float: host_config_float,
+    config_text: host_config_text,
 };
 
 type InitFn = unsafe extern "C" fn(*const HostVTable) -> i32;
@@ -173,6 +199,121 @@ unsafe extern "C" fn host_register_block(
     info!(target: "pumpkin_mod", "registered block {id} ({name})");
     guard.push(RegisteredBlock { id, name });
     REG_OK
+}
+
+/// The value of `(mod id, option id)` from the mod's buffers.
+///
+/// # Safety
+/// Both buffers are owned by the mod for this call, or null with length 0.
+unsafe fn config_value(
+    id_ptr: *const u8,
+    id_len: usize,
+    key_ptr: *const u8,
+    key_len: usize,
+) -> Result<Value, i32> {
+    // SAFETY: forwarded from the caller.
+    let id = unsafe { host_slice(id_ptr, id_len, MAX_ABI_STRING) }.map_err(|_| CFG_NULL)?;
+    // SAFETY: forwarded from the caller.
+    let key = unsafe { host_slice(key_ptr, key_len, MAX_ABI_STRING) }.map_err(|_| CFG_NULL)?;
+    let (Ok(id), Ok(key)) = (std::str::from_utf8(id), std::str::from_utf8(key)) else {
+        return Err(CFG_MISSING);
+    };
+    crate::live::value(id, key).ok_or(CFG_MISSING)
+}
+
+/// Writes `value` to `out` when it is there.
+///
+/// # Safety
+/// `out` is null or valid for one `T` write.
+unsafe fn put<T>(out: *mut T, value: Result<T, i32>) -> i32 {
+    if out.is_null() {
+        return CFG_NULL;
+    }
+    match value {
+        Ok(value) => {
+            // SAFETY: non-null and owned by the mod for this call.
+            unsafe { out.write(value) };
+            CFG_OK
+        }
+        Err(code) => code,
+    }
+}
+
+unsafe extern "C" fn host_config_bool(
+    id_ptr: *const u8,
+    id_len: usize,
+    key_ptr: *const u8,
+    key_len: usize,
+    out: *mut bool,
+) -> i32 {
+    // SAFETY: the mod owns its buffers for this call.
+    let value = unsafe { config_value(id_ptr, id_len, key_ptr, key_len) }.and_then(|v| match v {
+        Value::Bool(b) => Ok(b),
+        _ => Err(CFG_WRONG_TYPE),
+    });
+    // SAFETY: `out` comes from the mod.
+    unsafe { put(out, value) }
+}
+
+unsafe extern "C" fn host_config_int(
+    id_ptr: *const u8,
+    id_len: usize,
+    key_ptr: *const u8,
+    key_len: usize,
+    out: *mut i64,
+) -> i32 {
+    // SAFETY: the mod owns its buffers for this call.
+    let value = unsafe { config_value(id_ptr, id_len, key_ptr, key_len) }.and_then(|v| match v {
+        Value::Int(i) => Ok(i),
+        _ => Err(CFG_WRONG_TYPE),
+    });
+    // SAFETY: `out` comes from the mod.
+    unsafe { put(out, value) }
+}
+
+unsafe extern "C" fn host_config_float(
+    id_ptr: *const u8,
+    id_len: usize,
+    key_ptr: *const u8,
+    key_len: usize,
+    out: *mut f64,
+) -> i32 {
+    // SAFETY: the mod owns its buffers for this call.
+    let value = unsafe { config_value(id_ptr, id_len, key_ptr, key_len) }.and_then(|v| match v {
+        Value::Float(f) => Ok(f),
+        _ => Err(CFG_WRONG_TYPE),
+    });
+    // SAFETY: `out` comes from the mod.
+    unsafe { put(out, value) }
+}
+
+unsafe extern "C" fn host_config_text(
+    id_ptr: *const u8,
+    id_len: usize,
+    key_ptr: *const u8,
+    key_len: usize,
+    out: *mut u8,
+    cap: usize,
+    len: *mut usize,
+) -> i32 {
+    if len.is_null() || (out.is_null() && cap > 0) {
+        return CFG_NULL;
+    }
+    // SAFETY: the mod owns its buffers for this call.
+    let text = match unsafe { config_value(id_ptr, id_len, key_ptr, key_len) } {
+        Ok(value) => crate::live::plain_text(&value),
+        Err(code) => return code,
+    };
+    // SAFETY: `len` is non-null and owned by the mod.
+    unsafe { len.write(text.len()) };
+    if text.len() > cap {
+        return CFG_TOO_SMALL;
+    }
+    if !text.is_empty() {
+        // SAFETY: `out` holds `cap >= text.len()` bytes owned by the mod.
+        unsafe { std::ptr::copy_nonoverlapping(text.as_ptr(), out, text.len()) };
+    }
+    CFG_OK
 }
 
 fn init_reason(code: i32) -> &'static str {
@@ -443,6 +584,61 @@ mod tests {
             }}
             "#
         ));
+        load_native(&lib.path).unwrap();
+    }
+
+    #[test]
+    fn a_mod_reads_its_config_through_the_vtable() {
+        crate::live::publish(
+            "cfg_abi",
+            crate::config::Values::from([
+                ("on".to_owned(), Value::Bool(true)),
+                ("size".to_owned(), Value::Int(4)),
+                ("speed".to_owned(), Value::Float(1.25)),
+                ("mode".to_owned(), Value::Text("fast".into())),
+            ]),
+        );
+        let lib = compile(
+            r#"
+            #[repr(C)]
+            pub struct HostVTable {
+                pub abi: u32,
+                pub size: u32,
+                pub log: unsafe extern "C" fn(*const u8, usize),
+                pub register_block: unsafe extern "C" fn(*const u8, usize, *const u8, usize) -> i32,
+                pub config_bool: unsafe extern "C" fn(*const u8, usize, *const u8, usize, *mut bool) -> i32,
+                pub config_int: unsafe extern "C" fn(*const u8, usize, *const u8, usize, *mut i64) -> i32,
+                pub config_float: unsafe extern "C" fn(*const u8, usize, *const u8, usize, *mut f64) -> i32,
+                pub config_text: unsafe extern "C" fn(*const u8, usize, *const u8, usize, *mut u8, usize, *mut usize) -> i32,
+            }
+            #[unsafe(no_mangle)]
+            pub static pumpkin_mod_abi: u32 = 1;
+            #[unsafe(no_mangle)]
+            pub unsafe extern "C" fn pumpkin_mod_init(host: *const HostVTable) -> i32 {
+                let host = unsafe { &*host };
+                if (host.size as usize) < size_of::<HostVTable>() { return 3; }
+                let id = b"cfg_abi";
+                let (mut on, mut size, mut speed) = (false, 0i64, 0f64);
+                let key = b"on";
+                if unsafe { (host.config_bool)(id.as_ptr(), id.len(), key.as_ptr(), key.len(), &mut on) } != 0 || !on { return 3; }
+                let key = b"size";
+                if unsafe { (host.config_int)(id.as_ptr(), id.len(), key.as_ptr(), key.len(), &mut size) } != 0 || size != 4 { return 3; }
+                if unsafe { (host.config_float)(id.as_ptr(), id.len(), key.as_ptr(), key.len(), &mut speed) } != 3 { return 3; }
+                let key = b"speed";
+                if unsafe { (host.config_float)(id.as_ptr(), id.len(), key.as_ptr(), key.len(), &mut speed) } != 0 || speed != 1.25 { return 3; }
+                let key = b"size";
+                if unsafe { (host.config_bool)(id.as_ptr(), id.len(), key.as_ptr(), key.len(), &mut on) } != 3 { return 3; }
+                let key = b"mode";
+                let (mut buf, mut len) = ([0u8; 2], 0usize);
+                if unsafe { (host.config_text)(id.as_ptr(), id.len(), key.as_ptr(), key.len(), buf.as_mut_ptr(), 2, &mut len) } != 4 || len != 4 { return 3; }
+                let mut buf = [0u8; 8];
+                if unsafe { (host.config_text)(id.as_ptr(), id.len(), key.as_ptr(), key.len(), buf.as_mut_ptr(), 8, &mut len) } != 0 || &buf[..len] != b"fast" { return 3; }
+                let key = b"none";
+                if unsafe { (host.config_int)(id.as_ptr(), id.len(), key.as_ptr(), key.len(), &mut size) } != 2 { return 3; }
+                0
+            }
+            "#,
+        );
         load_native(&lib.path).unwrap();
     }
 
