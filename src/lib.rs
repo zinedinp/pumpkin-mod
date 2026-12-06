@@ -3,6 +3,7 @@
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+#[cfg(feature = "host")]
 pub mod activate;
 pub mod cabi;
 pub mod config;
@@ -14,6 +15,7 @@ pub mod pack;
 pub mod prepare;
 pub mod target;
 
+#[cfg(feature = "host")]
 pub use activate::{activate, register_data};
 pub use cabi::{
     HostVTable, INIT_ABI_MISMATCH, INIT_NULL_HOST, INIT_OK, INIT_REGISTER_FAILED, MAX_ABI_STRING,

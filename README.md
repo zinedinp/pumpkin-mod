@@ -137,7 +137,7 @@ Versions are semver ranges (`"^1.2"`, `">=1.2, <2"`, `"*"`). Before the game sta
 - no mod meets one it declares incompatible,
 - no id is installed twice.
 
-**If anything is unmet, the game does not start.** The server (standalone or integrated in Melon) refuses to start and names the reason; Melon shows it when the world fails to open. The launcher is to check before launching as well and show the reason in its error pop-up (planned). Optional dependencies only have to match their version when they are there.
+**If anything is unmet, the game does not start.** The server (standalone or integrated in Melon) refuses to start and names the reason; Melon shows it when the world fails to open. The launcher checks before launching as well and names each problem in a pop-up. Optional dependencies only have to match their version when they are there.
 
 ## Mod portal (planned)
 
@@ -155,11 +155,11 @@ An official web portal, built into the launcher, serves verified mods. Downloads
 | Part | Today | Planned |
 | --- | --- | --- |
 | Manifest schema, validation | ✅ | |
-| Dependency check, start stops on problems | ✅ server and integrated server | launcher pop-up before launch |
+| Dependency check, start stops on problems | ✅ server, integrated server, launcher pop-up before launch | |
 | Datapack tier | JSON blocks, items (weapons, two-handed) and creative tabs | `data/` as datapack `mod/<id>`, more data interfaces |
 | Assets | ✅ resource pack of the mod | |
-| Config | schema, values file, config screen in Melon | config screen in the launcher, values for mod code |
-| Mods screen | Melon: list, details, config (title and pause menu) | the launcher |
+| Config | schema, values file, config screen in Melon and the launcher | values for mod code |
+| Mods screen | Melon: list, details, config (title and pause menu); launcher: mod page with details and config | |
 | WASM tier | server modules run as Pumpkin plugins, one per module (interim) | bundle loader on client and server, WIT host API, fuel/epoch/memory limits |
 | Native tier | C ABI, `rustc` build and cache, prebuilt per target | warning and consent with permissions, guidance |
 | Permissions | declared and validated | enforced for WASM, shown for native |
@@ -175,6 +175,8 @@ let opts = PrepareOpts { side: Side::Server, ..PrepareOpts::for_game_dir(game_di
 let report = prepare(&opts, |event| println!("{}: {}", event.id, event.message))?;
 activate(&report.mods);
 ```
+
+`activate` and `register_data` come with the default feature `host`, which pulls in `pumpkin-data`. A tool that only reads mods, as the launcher does (manifests, config, dependency check), turns it off with `default-features = false`.
 
 The [example mod](https://github.com/zinedinp/pumpkin-melon-mod-example) packs a zip with one command.
 

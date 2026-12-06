@@ -98,6 +98,52 @@ impl Value {
             Self::List(l) => toml::Value::Array(l.iter().map(Self::to_toml).collect()),
         }
     }
+
+    /// How the value reads in a text box: floats with at most three
+    /// decimals, lists comma-separated.
+    #[must_use]
+    pub fn to_text(&self) -> String {
+        match self {
+            Self::Bool(b) => b.to_string(),
+            Self::Int(i) => i.to_string(),
+            Self::Float(f) => float_text(*f),
+            Self::Text(s) => s.clone(),
+            Self::List(items) => items.iter().map(Self::to_text).collect::<Vec<_>>().join(", "),
+        }
+    }
+
+    /// A text box's content as a value of `kind`; the option still checks
+    /// its limits. `None` for kinds without a box and for text that is no
+    /// number where one is wanted.
+    #[must_use]
+    pub fn from_text(kind: &Kind, text: &str) -> Option<Self> {
+        let text = text.trim();
+        let float = |s: &str| s.parse::<f64>().ok().filter(|f| f.is_finite());
+        match kind {
+            Kind::Int { .. } => text.parse().ok().map(Self::Int),
+            Kind::Float { .. } => float(text).map(Self::Float),
+            Kind::Text { .. } | Kind::Color { .. } | Kind::Key { .. } => Some(Self::Text(text.to_owned())),
+            Kind::List { entry, .. } => text
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(|s| match entry {
+                    ListEntry::Text => Some(Self::Text(s.to_owned())),
+                    ListEntry::Int => s.parse().ok().map(Self::Int),
+                    ListEntry::Float => float(s).map(Self::Float),
+                })
+                .collect::<Option<Vec<_>>>()
+                .map(Self::List),
+            Kind::Bool { .. } | Kind::Choice { .. } | Kind::Label => None,
+        }
+    }
+}
+
+/// At most three decimals, without trailing zeros.
+fn float_text(f: f64) -> String {
+    let text = format!("{f:.3}");
+    let text = text.trim_end_matches('0').trim_end_matches('.');
+    if text == "-0" { "0".to_owned() } else { text.to_owned() }
 }
 
 /// An option's type and what goes with it.
@@ -813,6 +859,32 @@ impl ConfigSchema {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn values_read_and_write_as_box_text() {
+        let list = Kind::List {
+            entry: ListEntry::Int,
+            default: Vec::new(),
+            min_entries: 0,
+            max_entries: None,
+        };
+        let numbers = Value::from_text(&list, "1, 2,3").unwrap();
+        assert_eq!(numbers, Value::List(vec![Value::Int(1), Value::Int(2), Value::Int(3)]));
+        assert_eq!(numbers.to_text(), "1, 2, 3");
+        assert_eq!(Value::from_text(&list, "1, x"), None);
+        let float = Kind::Float {
+            default: 0.0,
+            min: 0.0,
+            max: 1.0,
+            step: 0.0,
+            control: NumberControl::Field,
+        };
+        assert_eq!(Value::from_text(&float, " 0.5 "), Some(Value::Float(0.5)));
+        assert_eq!(Value::from_text(&float, "NaN"), None);
+        assert_eq!(Value::Float(2.5).to_text(), "2.5");
+        assert_eq!(Value::Float(3.0).to_text(), "3");
+        assert_eq!(Value::Float(-0.0001).to_text(), "0");
+    }
 
     const SCHEMA: &str = r##"
 [[category]]

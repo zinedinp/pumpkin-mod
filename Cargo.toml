@@ -10,7 +10,7 @@ license = "GPL-3.0"
 flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend"] }
 hex = { version = "0.4", default-features = false, features = ["std"] }
 libloading = { version = "0.9", default-features = false, features = ["std"] }
-pumpkin-data = { git = "https://github.com/zinedinp/Pumpkin", branch = "mod-zip" }
+pumpkin-data = { git = "https://github.com/zinedinp/Pumpkin", branch = "mod-zip", optional = true }
 semver = { version = "1.0.28", default-features = false, features = ["std", "serde"] }
 serde = { version = "1.0", default-features = false, features = ["derive", "std"] }
 serde_json = { version = "1.0", default-features = false, features = ["std"] }
@@ -19,6 +19,11 @@ thiserror = { version = "2.0", default-features = false }
 toml = { version = "1.2.3", default-features = false, features = ["parse", "display", "serde"] }
 tracing = { version = "0.1.44", default-features = false, features = ["std", "attributes"] }
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2"] }
+
+[features]
+default = ["host"]
+# Registering mods into the game (`activate`, `register_data`); the launcher goes without.
+host = ["dep:pumpkin-data"]
 
 [dev-dependencies]
 tempfile = { version = "3.27.0", default-features = false }

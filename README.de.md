@@ -137,7 +137,7 @@ Versionen sind Semver-Bereiche (`"^1.2"`, `">=1.2, <2"`, `"*"`). Vor dem Start w
 - kein Mod trifft auf einen, den er als inkompatibel angibt,
 - keine id ist doppelt installiert.
 
-**Ist etwas nicht erfüllt, startet das Spiel nicht.** Der Server (eigenständig oder in Melon integriert) verweigert den Start und nennt den Grund; Melon zeigt ihn, wenn sich die Welt nicht öffnen lässt. Der Launcher soll zusätzlich vor dem Start prüfen und den Grund in seinem Fehler-Pop-up zeigen (geplant). Optionale Abhängigkeiten müssen nur dann zur Version passen, wenn sie da sind.
+**Ist etwas nicht erfüllt, startet das Spiel nicht.** Der Server (eigenständig oder in Melon integriert) verweigert den Start und nennt den Grund; Melon zeigt ihn, wenn sich die Welt nicht öffnen lässt. Der Launcher prüft zusätzlich vor dem Start und nennt jedes Problem in einem Pop-up. Optionale Abhängigkeiten müssen nur dann zur Version passen, wenn sie da sind.
 
 ## Mod-Portal (geplant)
 
@@ -155,11 +155,11 @@ Ein offizielles Web-Portal, eingebaut in den Launcher, bietet verifizierte Mods 
 | Teil | Heute | Geplant |
 | --- | --- | --- |
 | Manifest-Schema, Prüfung | ✅ | |
-| Abhängigkeitsprüfung, Start bricht bei Problemen ab | ✅ Server und integrierter Server | Launcher-Pop-up vor dem Start |
+| Abhängigkeitsprüfung, Start bricht bei Problemen ab | ✅ Server, integrierter Server, Launcher-Pop-up vor dem Start | |
 | Datapack-Stufe | JSON-Blöcke, Items (Waffen, zweihändig) und Kreativ-Tabs | `data/` als Datapack `mod/<id>`, mehr Daten-Schnittstellen |
 | Assets | ✅ Resource-Pack des Mods | |
-| Config | Schema, Werte-Datei, Config-Screen in Melon | Config-Screen im Launcher, Werte für Mod-Code |
-| Mods-Screen | Melon: Liste, Details, Config (Titel- und Pausemenü) | im Launcher |
+| Config | Schema, Werte-Datei, Config-Screen in Melon und im Launcher | Werte für Mod-Code |
+| Mods-Screen | Melon: Liste, Details, Config (Titel- und Pausemenü); Launcher: Mod-Seite mit Details und Config | |
 | WASM-Stufe | Server-Module laufen als Pumpkin-Plugins, eins pro Modul (Zwischenstand) | Bundle-Lader auf Client und Server, WIT-Host-API, Grenzen für Fuel/Epoch/Speicher |
 | Native Stufe | C-ABI, Bau mit `rustc` und Cache, vorgebaut pro Ziel | Warnung und Zustimmung mit Berechtigungen, Anleitung |
 | Berechtigungen | deklariert und geprüft | durchgesetzt für WASM, angezeigt für Native |
@@ -175,6 +175,8 @@ let opts = PrepareOpts { side: Side::Server, ..PrepareOpts::for_game_dir(game_di
 let report = prepare(&opts, |event| println!("{}: {}", event.id, event.message))?;
 activate(&report.mods);
 ```
+
+`activate` und `register_data` gehören zum Standard-Feature `host`, das `pumpkin-data` mitbringt. Ein Werkzeug, das Mods nur liest wie der Launcher (Manifeste, Config, Abhängigkeitsprüfung), schaltet es mit `default-features = false` ab.
 
 Der [Beispiel-Mod](https://github.com/zinedinp/pumpkin-melon-mod-example) packt ein Zip mit einem Befehl.
 

@@ -1,6 +1,6 @@
 # Config
 
-> Early alpha: Melon shows the config screen; the launcher's and mod code reading the values follow.
+> Early alpha: Melon and the launcher show the config screen; mod code reading the values follows.
 
 A mod describes its options in `config.toml`; the host draws the config screen from it, in the launcher and in game, and stores the values. A mod writes no UI code, and every mod's config looks and works the same.
 
@@ -96,8 +96,8 @@ A value that does not fit, such as a number out of range or an unknown choice, k
 | --- | --- |
 | Schema, checked when packing and loading | Done |
 | Reading and writing `config/<id>.toml` | Done (`pumpkin_mod::config`) |
-| Config screen in Melon (Mods screen, title and pause menu) | Done; `dropdown` cycles like `cycle`, option images not shown yet |
-| Config screen in the launcher | Planned |
+| Config screen in Melon (Mods screen, title and pause menu) | Done; images show in the option's tooltip |
+| Config screen in the launcher (a mod's page) | Done; numbers step with -/+ instead of a slider, keys are typed by name, images not shown |
 | Mods reading their values (data, WASM, native) | Planned |
 
 ## See also
