@@ -18,7 +18,7 @@ look = []
 pumpkin-plugin-api-v0_2 = { git = "https://github.com/zinedinp/Pumpkin", branch = "mod-zip" }
 # No `macros`: the bindings are generated ahead (src/generated/), so mods
 # don't build the macro. Keep the version in step with pumpkin-mod's generator.
-wit-bindgen = { version = "0.64.0", default-features = false, features = ["realloc", "async", "std", "bitflags"] }
+wit-bindgen = { version = "0.63", default-features = false, features = ["realloc", "async", "std", "bitflags"] }
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }
