@@ -1,6 +1,6 @@
 # Config
 
-> Early alpha: Melon and the launcher show the config screen; mod code reading the values follows.
+> Early alpha: Melon and the launcher show the config screen; data files and native code read the values, WASM follows.
 
 A mod describes its options in `config.toml`; the host draws the config screen from it, in the launcher and in game, and stores the values. A mod writes no UI code, and every mod's config looks and works the same.
 
@@ -45,7 +45,7 @@ max = 50
 default = 5
 step = 0.5
 side = "server"
-apply = "world"
+apply = "restart"
 enabled_if = "enabled"
 ```
 
@@ -90,6 +90,40 @@ hardness = 7.5
 
 A value that does not fit, such as a number out of range or an unknown choice, keeps its default; the host names it instead of silently clamping it. Unknown keys are left out.
 
+## Reading the values
+
+The host loads the values with the mod, from `config/<id>.toml` beside `mods/`. When Melon's config screen saves, mod code in the game reads the new values at once; whether the change shows depends on `apply`.
+
+### Data files
+
+In a data file (`data/**/*.json`), `{"$config": "<option id>"}` stands for the option's value: a bool, a number, text, or an array for a list.
+
+```json
+{
+  "id": "hello:stealframe",
+  "hardness": { "$config": "hardness" }
+}
+```
+
+The host reads data files at start, so such options take `apply = "restart"`. A reference to an option that does not exist is an error when packing.
+
+### Native
+
+The host vtable has four more slots after `register_block`. Each takes the mod id and the option id as UTF-8 buffers (pointer and length) and returns `0` on success:
+
+| Slot | Reads |
+| --- | --- |
+| `config_bool(id, key, *mut bool)` | a `bool` option |
+| `config_int(id, key, *mut i64)` | an `int` option |
+| `config_float(id, key, *mut f64)` | a `float` option |
+| `config_text(id, key, out, cap, *mut usize len)` | any option as text, list entries one per line |
+
+Other codes: `1` a null pointer, `2` no such mod or option, `3` the option holds another type, `4` `out` is too small (`len` holds the size needed). A mod built for an older host checks `size` before calling a slot. Values can be read at any time, from any thread.
+
+### WASM
+
+Planned: the same reads as a WIT interface.
+
 ## Status
 
 | Part | State |
@@ -98,7 +132,9 @@ A value that does not fit, such as a number out of range or an unknown choice, k
 | Reading and writing `config/<id>.toml` | Done (`pumpkin_mod::config`) |
 | Config screen in Melon (Mods screen, title and pause menu) | Done; images show in the option's tooltip |
 | Config screen in the launcher (a mod's page) | Done; numbers step with -/+ instead of a slider, keys are typed by name, images not shown |
-| Mods reading their values (data, WASM, native) | Planned |
+| Data files reading values (`$config`) | Done; read at start |
+| Native code reading values (host vtable) | Done |
+| WASM reading values | Planned |
 
 ## See also
 

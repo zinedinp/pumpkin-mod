@@ -330,7 +330,8 @@ fn prepare_one(
         for module in wasm.iter().filter(|m| m.side == Side::Server) {
             std::fs::create_dir_all(plugins)?;
             let dest = plugins.join(format!("{id}.{}.wasm", module.name));
-            std::fs::copy(&module.path, dest)?;
+            std::fs::copy(&module.path, &dest)?;
+            crate::live::register_plugin(&dest, &id);
         }
     }
 

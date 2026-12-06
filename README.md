@@ -158,7 +158,7 @@ An official web portal, built into the launcher, serves verified mods. Downloads
 | Dependency check, start stops on problems | ✅ server, integrated server, launcher pop-up before launch | |
 | Datapack tier | JSON blocks, items (weapons, two-handed) and creative tabs | `data/` as datapack `mod/<id>`, more data interfaces |
 | Assets | ✅ resource pack of the mod | |
-| Config | schema, values file, config screen in Melon and the launcher | values for mod code |
+| Config | schema, values file, config screen in Melon and the launcher, values for data files and native code | values for WASM |
 | Mods screen | Melon: list, details, config (title and pause menu); launcher: mod page with details and config | |
 | WASM tier | server modules run as Pumpkin plugins, one per module (interim) | bundle loader on client and server, WIT host API, fuel/epoch/memory limits |
 | Native tier | C ABI, `rustc` build and cache, prebuilt per target | warning and consent with permissions, guidance |

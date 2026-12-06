@@ -19,6 +19,9 @@ struct Loaded {
 
 static LIVE: RwLock<BTreeMap<String, Loaded>> = RwLock::new(BTreeMap::new());
 
+/// Plugin file name (`<id>.<module>.wasm`) to the mod it came from.
+static PLUGINS: RwLock<BTreeMap<String, String>> = RwLock::new(BTreeMap::new());
+
 fn read() -> std::sync::RwLockReadGuard<'static, BTreeMap<String, Loaded>> {
     LIVE.read().unwrap_or_else(PoisonError::into_inner)
 }
@@ -68,6 +71,23 @@ pub fn publish(id: &str, values: Values) {
             live.insert(id.to_owned(), Loaded { dir: None, values });
         }
     }
+}
+
+/// Notes that the plugin file `path` is a WASM module of mod `id`.
+pub fn register_plugin(path: &Path, id: &str) {
+    if let Some(name) = path.file_name() {
+        PLUGINS
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(name.to_string_lossy().into_owned(), id.to_owned());
+    }
+}
+
+/// The mod whose WASM module the plugin file `path` is; `None` for a plain plugin.
+#[must_use]
+pub fn plugin_mod(path: &Path) -> Option<String> {
+    let name = path.file_name()?.to_string_lossy();
+    PLUGINS.read().unwrap_or_else(PoisonError::into_inner).get(name.as_ref()).cloned()
 }
 
 /// The value of option `key` of mod `id`.
@@ -223,6 +243,9 @@ mod tests {
         resolve_file(&file, &mut json).unwrap();
         assert_eq!(json, serde_json::json!({"n": 5}));
         publish("live_t", Values::from([("size".to_owned(), Value::Int(8))]));
+        register_plugin(Path::new("plugins/live_t.server.wasm"), "live_t");
+        assert_eq!(plugin_mod(Path::new("other/live_t.server.wasm")).as_deref(), Some("live_t"));
+        assert_eq!(plugin_mod(Path::new("plugins/plain.wasm")), None);
         assert_eq!(value("live_t", "size"), Some(Value::Int(8)));
         let mut json = serde_json::json!({"n": {"$config": "size"}});
         assert!(resolve_file(Path::new("elsewhere/b.json"), &mut json).is_err());
