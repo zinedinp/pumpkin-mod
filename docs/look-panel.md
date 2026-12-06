@@ -23,7 +23,7 @@ A line is a list of elements, placed left to right. Elements:
 | `{"text": <component>}` | A text component as vanilla has it: `"text"`, `"translate"` with `"with"`, `"color"`, `"bold"` ... A plain string is literal text. |
 | `{"item": "minecraft:diamond", "count": 3}` | An item, 16x16; the count shows when above 1. |
 | `{"items": [{"item": ..., "count": ...}], "columns": 9}` | Items in a grid, for display only. |
-| `{"progress": 0.4, "text": <component>, "color": "#rrggbb"}` | A bar filled from 0 to 1, with text on it. |
+| `{"progress": 0.4, "text": <component>, "color": "#rrggbb"}` | The bundle tooltip's bar, filled from 0 to 1, with text on it; wider when the text needs it. Without `color` it uses the bundle's fill sprites. |
 | `{"hearts": 14, "max": 20}` | Hearts with halves; past 10 hearts as a number. |
 | `{"space": 4}` | Empty width, in GUI pixels. |
 
@@ -132,6 +132,14 @@ A module answers on the same channel:
 ```
 
 An answer replaces that source's earlier lines for the same target; answers for another target are dropped. Server lines hold constants only, no values. Texts with `translate` use the player's language and the mod's lang files.
+
+## On other servers
+
+What a vanilla server sees from Melon does not change:
+
+- Melon sends nothing on `melon:look` and registers no channel for it. It asks only a server that registered `melon:look` itself.
+- On a server that is not the player's own, only rules of mods with the `server.remote` permission count. Without such a mod, nothing is asked or shown there.
+- The panel is drawn by the client alone and hides while a screen is open.
 
 ## See also
 
