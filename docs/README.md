@@ -11,6 +11,7 @@ Each page covers one thing a mod does, with the files and fields it needs. The [
 - [Make a weapon](make-a-weapon.md): attack damage, speed, durability
 - [Item functions](item-functions.md): two-handed and what follows
 - [Add a creative tab](add-a-creative-tab.md)
+- [Recipes, layouts and the item list](recipes.md): crafting menus, recipe categories, catalysts
 
 ## Settings
 

@@ -106,6 +106,8 @@ Planned: menus described in `data/<ns>/menu/*.json`, with which slot holds what 
 | Dialogs in a mod's `data/` on Pumpkin | planned |
 | Container menus from a server module | works |
 | Container menus as data | planned |
+| Crafting layouts: a menu announces its grid, result and inventory ([recipes](recipes.md)) | works: Melon, for vanilla menu types |
+| Item list and recipe screen with categories as data ([recipes](recipes.md)) | works: Melon, turned on by a mod such as BEI |
 | Free HUD elements as data | planned |
 | Client-side screens of your own (client WASM) | planned |
 
@@ -113,3 +115,4 @@ Planned: menus described in `data/<ns>/menu/*.json`, with which slot holds what 
 
 - [Config](config.md)
 - [Look panel](look-panel.md)
+- [Recipes, layouts and the item list](recipes.md)
