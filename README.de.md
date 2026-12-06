@@ -53,7 +53,7 @@ Client- und Server-Code, geschrieben wie Plugins, aber **kein eigenständiges Pl
 - sie teilen id, Version, Berechtigungen und Daten mit den Assets und dem Datapack des Mods,
 - sie laden, aktualisieren und schalten sich zusammen mit dem Mod ab.
 
-Module sind WebAssembly-Komponenten (WIT-Schnittstellen) mit Grenzen für Fuel, Epochs und Speicher. Der Host setzt die Berechtigungen des Mods über WASI durch: Ein Modul erreicht nur, was das Manifest verlangt und der Spieler erlaubt hat.
+Module sind WebAssembly-Komponenten auf WASI 0.3 mit Grenzen für Zeit (Epochs) und Speicher. Der Host setzt die Berechtigungen des Mods über WASI durch: Ein Modul erreicht nur, was das Manifest verlangt und der Spieler erlaubt hat. Die [Modul-API](docs/api/README.md) listet, was Client- und Server-Module aufrufen können.
 
 ### Native
 
@@ -75,6 +75,8 @@ Client- und Server-Code als native Bibliothek, geladen über eine C-ABI. Er läu
 | `sys.env`, `sys.env.<NAME>` | alle Umgebungsvariablen oder eine |
 | `sys.info`, `sys.info.cpu`, `sys.info.ram`, `sys.info.os` | Systeminformationen |
 | `server.remote` | Ein Client-Mod bleibt auf Servern aktiv, die nicht dem Spieler gehören, und darf ihnen seine Payloads senden |
+| `client.inventory` | Ein Client-Modul füllt Crafting-Raster (`PlaceRecipe`) und setzt Creative-Slots |
+| `client.command` | Ein Client-Modul sendet Befehle für den Spieler |
 
 Die Namen für Netz, HTTP, Dateien und System sind Pumpkins Plugin-Berechtigungen. WASM wird an sie gebunden; nativer Code deklariert sie nur.
 
@@ -160,7 +162,7 @@ Ein offizielles Web-Portal, eingebaut in den Launcher, bietet verifizierte Mods 
 | Assets | ✅ Resource-Pack des Mods | |
 | Config | Schema, Werte-Datei, Config-Screen in Melon und im Launcher, Werte für Datendateien, nativen Code und WASM | |
 | Mods-Screen | Melon: Liste, Details, Config (Titel- und Pausemenü); Launcher: Mod-Seite mit Details und Config | |
-| WASM-Stufe | Server-Module laufen als Pumpkin-Plugins, eins pro Modul (Zwischenstand) | Bundle-Lader auf Client und Server, WIT-Host-API, Grenzen für Fuel/Epoch/Speicher |
+| WASM-Stufe | [Modul-API 0.2](docs/api/README.md) auf WASI 0.3; Client-Module in Melon mit Zeit- und Speichergrenzen; Server-Module als Pumpkin-Plugins plus die eigenen Schnittstellen des Mods | weitere Schnittstellen, wie Mods sie brauchen |
 | Native Stufe | C-ABI, Bau mit `rustc` und Cache, vorgebaut pro Ziel | Warnung und Zustimmung mit Berechtigungen, Anleitung |
 | Berechtigungen | deklariert und geprüft | durchgesetzt für WASM, angezeigt für Native |
 | Mod-Portal | | verifizierte Mods, Signatur, Richtlinien oben |

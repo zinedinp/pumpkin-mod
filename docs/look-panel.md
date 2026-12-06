@@ -112,15 +112,12 @@ Only one panel file counts: the first by mod id. Without one, the panel sits at 
 
 ## The server's lines
 
-What only the server knows, such as the items in a chest or how far a furnace is, comes from a server module. While the player looks at something, Melon sends on `melon:look`:
+What only the server knows, such as the items in a chest or how far a furnace is, comes from a server module that exports [`look.gather`](api/server/look.md). The module only makes the lines; the host runs the channel `melon:look`:
 
-```json
-{ "block": [10, 64, -3] }
-```
-
-or `{ "entity": 42 }`, or `{}` when the player looks at nothing. It sends when the target changes and every 10 ticks after, but only to a server that registered `melon:look` (`minecraft:register`, sent by the module when a player joins).
-
-A module answers on the same channel:
+1. While any such module is loaded, the server registers `melon:look` (`minecraft:register`) with every Java player.
+2. Melon greets it once with `{"hello":2}`; the server answers with its own `{"hello":2}`. Only then does Melon ask.
+3. Melon sends what the crosshair targets, the same target the block outline and the look panel use: `{"block":[10,64,-3]}` or `{"entity":42}`. It sends when the target changes and every 250 ms after; nothing while it targets nothing.
+4. The server checks that the target is loaded and within the player's interaction range plus 2 blocks, as Jade does, asks every module and sends one answer per module that has lines:
 
 ```json
 {
@@ -131,7 +128,7 @@ A module answers on the same channel:
 }
 ```
 
-An answer replaces that source's earlier lines for the same target; answers for another target are dropped. Server lines hold constants only, no values. Texts with `translate` use the player's language and the mod's lang files.
+An answer replaces that source's earlier lines for the same target; answers for another target are dropped, and lines no fresh answer repeats go after a second. At most 16 lines per source. Server lines hold constants only, no values. Texts with `translate` use the player's language and the mod's lang files.
 
 ## On other servers
 

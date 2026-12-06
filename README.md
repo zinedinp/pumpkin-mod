@@ -53,7 +53,7 @@ Client and server code, written like plugins, but **not a standalone plugin**. W
 - they share the mod's id, version, permissions and data with its assets and datapack,
 - they load, update and switch off together with the mod.
 
-Modules are WebAssembly components (WIT interfaces) with limits on fuel, epochs and memory. The host enforces the mod's permissions through WASI: a module can only reach what the manifest asked for and the player allowed.
+Modules are WebAssembly components on WASI 0.3 with limits on time (epochs) and memory. The host enforces the mod's permissions through WASI: a module can only reach what the manifest asked for and the player allowed. The [module API](docs/api/README.md) lists what client and server modules can call.
 
 ### Native
 
@@ -75,6 +75,8 @@ Client and server code as a native library, loaded through a C ABI. It runs with
 | `sys.env`, `sys.env.<NAME>` | All environment variables, or one |
 | `sys.info`, `sys.info.cpu`, `sys.info.ram`, `sys.info.os` | System information |
 | `server.remote` | A client mod stays active on servers that are not the player's own, and may send them its payloads |
+| `client.inventory` | A client module fills crafting grids (`PlaceRecipe`) and sets creative slots |
+| `client.command` | A client module sends commands for the player |
 
 The network, HTTP, file and system names are Pumpkin's plugin permissions. WASM is held to them, while native code only declares them.
 
@@ -160,7 +162,7 @@ An official web portal, built into the launcher, serves verified mods. Downloads
 | Assets | ✅ resource pack of the mod | |
 | Config | schema, values file, config screen in Melon and the launcher, values for data files, native code and WASM | |
 | Mods screen | Melon: list, details, config (title and pause menu); launcher: mod page with details and config | |
-| WASM tier | server modules run as Pumpkin plugins, one per module (interim) | bundle loader on client and server, WIT host API, fuel/epoch/memory limits |
+| WASM tier | [module API 0.2](docs/api/README.md) on WASI 0.3; client modules in Melon with time and memory limits; server modules as Pumpkin plugins plus the mod's own interfaces | more interfaces as mods need them |
 | Native tier | C ABI, `rustc` build and cache, prebuilt per target | warning and consent with permissions, guidance |
 | Permissions | declared and validated | enforced for WASM, shown for native |
 | Mod portal | | verified mods, signing, guidelines above |

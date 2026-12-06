@@ -4,7 +4,7 @@
 
 A mod describes its GUIs; the host draws them. Buttons, text fields, sliders, checkboxes, item slots, bars and texts are the host's, so they look and work the same in every mod, on every platform, and follow the player's language, GUI scale and resource packs. A GUI made only of these parts needs no code: it is a data file.
 
-Code comes in only for what a GUI does: a WASM module answers a button press or fills in what only the server knows.
+Code comes in only for what a GUI does: a WASM module answers a button press or fills in what only the server knows. A client module can also show [panels](api/client/gui.md) of its own beside and over menus, built from the same kind of parts.
 
 ## Which GUI for what
 
@@ -14,6 +14,7 @@ Code comes in only for what a GUI does: a WASM module answers a button press or 
 | Lines about what the player looks at | [Look panel](look-panel.md): `data/<ns>/look/*.json` | none; a server module for server-only facts |
 | A window with text, items, buttons and inputs | [Dialogs](#dialogs): vanilla dialog JSON | none for links and commands; a server module for your own actions |
 | Item slots the player moves items in | [Container menus](#container-menus) | a server module |
+| Panels beside or over a menu: lists, recipe views, searches | [Panels](api/client/gui.md) of a client module | a client module |
 | A HUD element of your own | the look panel's elements today; free HUD elements are planned | |
 
 ## Building blocks
@@ -106,13 +107,11 @@ Planned: menus described in `data/<ns>/menu/*.json`, with which slot holds what 
 | Dialogs in a mod's `data/` on Pumpkin | planned |
 | Container menus from a server module | works |
 | Container menus as data | planned |
-| Crafting layouts: a menu announces its grid, result and inventory ([recipes](recipes.md)) | works: Melon, for vanilla menu types |
-| Item list and recipe screen with categories as data ([recipes](recipes.md)) | works: Melon, turned on by a mod such as BEI |
 | Free HUD elements as data | planned |
-| Client-side screens of your own (client WASM) | planned |
+| Panels, text fields and entity previews of a client module ([gui](api/client/gui.md)) | works: Melon |
 
 ## See also
 
 - [Config](config.md)
 - [Look panel](look-panel.md)
-- [Recipes, layouts and the item list](recipes.md)
+- [Client module GUI](api/client/gui.md)
