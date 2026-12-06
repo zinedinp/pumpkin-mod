@@ -16,7 +16,7 @@ Write modules with the guest crates of this repository:
 
 `pumpkin-mod-server` forwards the plugin API unchanged (`pumpkin_mod_server::plugin`), so a server module needs this one crate.
 
-The packer builds every module listed in `[provides.wasm]` for `wasm32-wasip3` and puts it at `wasm/<side>/<name>.wasm`.
+[`pumpkin-mod pack`](../tool.md) builds every module listed in `[provides.wasm]` for `wasm32-wasip3` and puts it at `wasm/<side>/<name>.wasm`; `pumpkin-mod new --client --server` starts both.
 
 ## Interfaces
 

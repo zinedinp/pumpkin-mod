@@ -14,6 +14,7 @@ Each page covers one thing a mod does, with the files and fields it needs. The [
 
 ## Code
 
+- [The `pumpkin-mod` tool](tool.md): start, check, link and pack a mod
 - [Module API](api/README.md): what client and server WASM modules can call
 
 ## Settings

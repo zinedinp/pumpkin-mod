@@ -14,6 +14,7 @@ pub mod live;
 pub mod manifest;
 pub mod pack;
 pub mod prepare;
+pub mod sdk;
 pub mod target;
 pub mod wit;
 

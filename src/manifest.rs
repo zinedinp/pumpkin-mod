@@ -466,7 +466,7 @@ fn native_issues(native: &Native, issues: &mut Vec<String>) {
 }
 
 /// A mod id or module name: 1-64 of `a-z0-9_-`.
-fn is_name(name: &str) -> bool {
+pub(crate) fn is_name(name: &str) -> bool {
     (1..=64).contains(&name.len())
         && name
             .bytes()

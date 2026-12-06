@@ -11,7 +11,9 @@ description = "Guest side of the zip-mod client API (wit/client): the bindings, 
 [workspace]
 
 [dependencies]
-wit-bindgen = "0.63"
+# No `macros`: the bindings are generated ahead (src/generated/), so mods
+# don't build the macro. Keep the version in step with pumpkin-mod's generator.
+wit-bindgen = { version = "0.63", default-features = false, features = ["realloc", "async", "std", "bitflags"] }
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }

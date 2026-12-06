@@ -18,7 +18,7 @@ Where a client interface has a server counterpart, both files say so in their do
 
 ## Copies in the hosts
 
-Melon and Pumpkin keep generated copies of their side (`wit/client`, `crates/pumpkin-plugin-wit/mod-server`), each file marked GENERATED. `pumpkin_mod::wit::CLIENT` and `pumpkin_mod::wit::SERVER` hold the files of this folder; each host has a test that fails when its copy drifts from them. Edit the WIT here, then refresh the copies.
+Melon and Pumpkin keep generated copies of their side (`wit/client`, `crates/pumpkin-plugin-wit/mod-server`), each file marked GENERATED. `pumpkin_mod::wit::CLIENT` and `pumpkin_mod::wit::SERVER` hold the files of this folder; each host has a test that fails when its copy drifts from them. The guest crates' bindings (`guest/*/src/generated/`) are made from it too, by `tests/guest_bindings.rs`. Edit the WIT here, then refresh the copies and run `PUMPKIN_MOD_BLESS=1 cargo test --test guest_bindings`.
 
 ## Versions
 

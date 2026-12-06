@@ -180,7 +180,7 @@ activate(&report.mods);
 
 `activate` and `register_data` come with the default feature `host`, which pulls in `pumpkin-data`. A tool that only reads mods, as the launcher does (manifests, config, dependency check), turns it off with `default-features = false`.
 
-The [example mod](https://github.com/zinedinp/pumpkin-melon-mod-example) packs a zip with one command.
+The [`pumpkin-mod` tool](docs/tool.md) starts, checks and packs mods (`pumpkin-mod new`, `pumpkin-mod pack`). The [example mod](https://github.com/zinedinp/pumpkin-melon-mod-example) shows a finished one.
 
 ## License
 
