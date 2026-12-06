@@ -385,8 +385,8 @@ fn extract_cached(
 }
 
 /// Where the extracted zip and its `[provides]` disagree; empty when they
-/// match.
-pub(crate) fn content_issues(manifest: &Manifest, dir: &Path) -> Vec<String> {
+/// match. The mod portal runs this on uploads too.
+pub fn content_issues(manifest: &Manifest, dir: &Path) -> Vec<String> {
     let mut issues = Vec::new();
     let provides = &manifest.provides;
     for (declared, folder, key) in [

@@ -1,6 +1,6 @@
 # Config
 
-> Early alpha: Melon and the launcher show the config screen; data files and native code read the values, WASM follows.
+> Early alpha: Melon and the launcher show the config screen; data files, native code and WASM modules read the values.
 
 A mod describes its options in `config.toml`; the host draws the config screen from it, in the launcher and in game, and stores the values. A mod writes no UI code, and every mod's config looks and works the same.
 
@@ -122,7 +122,17 @@ Other codes: `1` a null pointer, `2` no such mod or option, `3` the option holds
 
 ### WASM
 
-Planned: the same reads as a WIT interface.
+Server modules (plugin API 0.2) import the interface `mod-config`. `get` returns the value of an option, or none when the option does not exist:
+
+```rust
+use pumpkin_plugin_api_v0_2::host::mod_config::{Value, get};
+
+if let Some(Value::Float(hardness)) = get("hardness") {
+    // ...
+}
+```
+
+`Value` is `boolean`, `integer`, `float`, `text` (also choices, colours and keys), or a list: `texts`, `integers`, `floats`. The host knows a module's mod by its file in `plugins/`, so a plain plugin gets none. Modules on the client follow with client WASM.
 
 ## Status
 
@@ -134,7 +144,7 @@ Planned: the same reads as a WIT interface.
 | Config screen in the launcher (a mod's page) | Done; numbers step with -/+ instead of a slider, keys are typed by name, images not shown |
 | Data files reading values (`$config`) | Done; read at start |
 | Native code reading values (host vtable) | Done |
-| WASM reading values | Planned |
+| WASM reading values (`mod-config`, plugin API 0.2) | Done; server modules |
 
 ## See also
 

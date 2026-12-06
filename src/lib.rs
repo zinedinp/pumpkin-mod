@@ -33,7 +33,7 @@ pub use manifest::{
 };
 pub use pack::{PackStep, compile_crate, default_targets, pack_dir};
 pub use prepare::{
-    PrepareEvent, PrepareOpts, PrepareReport, PreparedMod, PreparedWasm, TimedStep, extracted_mods, list_mods,
+    PrepareEvent, PrepareOpts, PrepareReport, PreparedMod, PreparedWasm, TimedStep, content_issues, extracted_mods, list_mods,
     prepare, save_state,
 };
 pub use target::{
