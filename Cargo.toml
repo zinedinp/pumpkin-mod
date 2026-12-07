@@ -3,7 +3,7 @@ name = "pumpkin-mod"
 version = "0.3.1+26.3-26.60"
 description = "Zip mods for Pumpkin/Melon: manifest, dependencies, rustc of source or prebuilt libs, C ABI intake."
 edition = "2024"
-rust-version = "1.97"
+rust-version = "1.100.1"
 license = "GPL-3.0"
 
 [dependencies]
