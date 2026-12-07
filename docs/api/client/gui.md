@@ -27,16 +27,25 @@ set(Layer::BesideMenu, &panel.build());
 | `texture` | A part of a texture, as `GuiGraphics.blit` |
 | `text` | Text with `§` codes, aligned, cut with an ellipsis past `max-width` |
 | `fill` | A rectangle of one colour |
-| `progress` | A sprite that fills over `ticks`, then starts over |
+| `progress` | A sprite that fills over `ticks`, then starts over; `shrink` empties it instead (a furnace flame), `steps` jumps through set lengths (the brewing stand's bubbles) |
 | `tooltip` | Lines shown while the mouse is over a rectangle |
 | `entity` | An entity of a type, turning toward the mouse like the inventory's player |
 | `field` | A text field (below) |
+| `hover` | The next `count` ops draw only while the mouse is over a region (or only while it is not) |
 
-Layers: `beside-menu` draws after the menu and before its tooltips; `over-menu` draws over it, like a screen of its own. A `modal` layer takes every click and key.
+Layers: `beside-menu` draws after the menu and before its tooltips; `over-menu` draws over it, like a screen of its own. A `modal` layer takes every click and key. With `hides-menu` too, the menu is not drawn while the panel shows: Melon draws a screen's background in its place (the world blurred and dimmed), as JEI's recipe screen replaces the menu. Without such a panel the menu draws as in vanilla.
 
 ### Regions
 
 Clicks and wheel turns inside a region go to the module as events; elsewhere they go to the menu. Where regions overlap, the later one wins. A region with `hover` lights up under the mouse, like a slot, without any event.
+
+For more than a fill, `hover` ops tie the ops after them to a region: they draw only while the mouse is over it (or, with `hovered` false, only while it is not). The host decides every frame, without calling the module. Placed before an item, the ops draw under it, after it over it, as vanilla's `slot_highlight_back` and `slot_highlight_front`; a pair swaps a button's sprite for its highlight:
+
+```rust
+panel.hover(7, false, |p| { p.sprite("jei:button", rect); });
+panel.hover(7, true, |p| { p.sprite("jei:button_highlight", rect); });
+panel.region(7, rect, false);
+```
 
 ### Keys
 
@@ -50,6 +59,10 @@ Vanilla's `EditBox`, kept by the host: cursor, selection, clipboard and scrollin
 
 `width(text)` in the GUI font, `translate(key, args)` from the loaded lang files (the mod's included), `language()`.
 
+## key-mappings
+
+`bound-key(name)` gives the key a mapping is bound to in the controls screen, as vanilla names keys: `key.inventory` gives `key.keyboard.e` (or whatever the player chose), an unbound one `key.keyboard.unknown`, an unknown mapping none. Handy to bind a module key to the same key as a vanilla action, or to name it in a tooltip.
+
 ## menu
 
-`current()` describes the open menu: its type and title, container id, slot count, its box (with the recipe book), the GUI size and the free space left and right of it (right of vanilla's effect column). `slots()` gives what its slots hold.
+`current()` describes the open menu: its type and title, container id, slot count, its box (with the recipe book), the GUI size and scale (window pixels per GUI pixel, to snap to whole pixels) and the free space left and right of it (right of vanilla's effect column). `slots()` gives what its slots hold.

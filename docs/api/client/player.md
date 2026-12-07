@@ -15,7 +15,9 @@ What a module may do for the player. Everything goes out as a vanilla packet, so
 | `place-recipe` | Vanilla's `PlaceRecipe` for a recipe of the server's recipe book | `client.inventory` |
 | `ghost` | Shows a recipe in the menu's grid as a ghost, like the recipe book | none |
 | `creative-slot` | Puts a stack into an inventory slot, in creative mode only | `client.inventory` |
+| `carry` | Puts a stack on the mouse in the creative menu (JEI's give mode `mouse-pickup`); vanilla's creative menu places it and sends the packets | `client.inventory` |
+| `open-config` | Opens Melon's config screen of the module's mod | none |
 | `command` | Sends a command | `client.command` |
 | `sound` | Plays a UI sound | none |
 
-Without the permission in `melon-mod.toml` the call returns an error.
+Without the permission in `melon-mod.toml` the call returns an error. `carry` also fails outside the creative menu, `open-config` for a mod without config.

@@ -28,9 +28,9 @@ Where one side has a counterpart on the other, both pages link it.
 | Config | [config](client/config.md) | [config](server/config.md) |
 | Data of all mods | [mods](client/mods.md) | the datapack (planned) |
 | Items | [items](client/items.md): stacks, catalog, icons | the plugin API's items |
-| GUI | [gui](client/gui.md): panels, text fields, text, the open menu | the plugin API's `gui` (container menus), dialogs |
+| GUI | [gui](client/gui.md): panels, text fields, text, key mappings, the open menu | the plugin API's `gui` (container menus), dialogs |
 | The player | [player](client/player.md): inventory, actions | the plugin API's `player` |
-| Recipes | [recipes](client/recipes.md) | the plugin API's `recipe` |
+| Recipes | [recipes](client/recipes.md): recipes, fuels, compostables, anvil and grindstone uses | the plugin API's `recipe` |
 | Ore generation | [world-generation](client/world-generation.md) | planned: the server's datapacks |
 | Loot tables | [loot](client/loot.md) | planned: the server's datapacks |
 | Trades | [trading](client/trading.md) | planned: the server's datapacks |

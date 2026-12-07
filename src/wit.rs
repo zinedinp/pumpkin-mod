@@ -12,6 +12,7 @@ pub const CLIENT: &[(&str, &str)] = &[
     ("client/config/config.wit", include_str!("../wit/client/config/config.wit")),
     ("client/mods/mods.wit", include_str!("../wit/client/mods/mods.wit")),
     ("client/items/items.wit", include_str!("../wit/client/items/items.wit")),
+    ("client/gui/key-mappings.wit", include_str!("../wit/client/gui/key-mappings.wit")),
     ("client/gui/menu.wit", include_str!("../wit/client/gui/menu.wit")),
     ("client/gui/panel.wit", include_str!("../wit/client/gui/panel.wit")),
     ("client/gui/text-field.wit", include_str!("../wit/client/gui/text-field.wit")),

@@ -91,9 +91,21 @@ pub fn prepare(
     std::fs::create_dir_all(&opts.mods_dir)?;
     std::fs::create_dir_all(&opts.cache_dir)?;
     let state = load_state(opts.mods_dir.parent().unwrap_or(&opts.mods_dir))?;
+    let read: Vec<_> = mod_zips(&opts.mods_dir)?
+        .into_iter()
+        .map(|zip_path| {
+            let manifest = read_manifest(&zip_path);
+            (zip_path, manifest)
+        })
+        .collect();
+    let current: Vec<String> = read
+        .iter()
+        .filter_map(|(_, m)| m.as_ref().ok().map(extracted_name))
+        .collect();
+    prune_extracted(&opts.cache_dir, &current);
     let mut enabled = Vec::new();
-    for zip_path in mod_zips(&opts.mods_dir)? {
-        match read_manifest(&zip_path) {
+    for (zip_path, manifest) in read {
+        match manifest {
             Ok(manifest) if !state.is_enabled(manifest.id()) => on_event(PrepareEvent {
                 id: manifest.info.id,
                 message: "disabled".into(),
@@ -162,6 +174,23 @@ fn failed(zip_path: &Path, err: &ModError, on_event: &mut impl FnMut(PrepareEven
     });
 }
 
+/// The folder under `mods/.cache` a mod extracts to.
+fn extracted_name(manifest: &Manifest) -> String {
+    format!("{}-{}", manifest.id(), manifest.info.version)
+}
+
+/// Removes extracted mods no zip in `mods/` makes any more, so an old
+/// version's data doesn't load beside the new one.
+fn prune_extracted(cache_dir: &Path, current: &[String]) {
+    for dir in std::fs::read_dir(cache_dir).into_iter().flatten().flatten().map(|e| e.path()) {
+        let stale = dir.join(MANIFEST).is_file()
+            && dir.file_name().is_none_or(|name| !current.iter().any(|c| name == c.as_str()));
+        if stale && let Err(err) = std::fs::remove_dir_all(&dir) {
+            warn!(target: "pumpkin_mod", "could not remove {}: {err}", dir.display());
+        }
+    }
+}
+
 /// `mods_dir/*.zip`, sorted.
 fn mod_zips(mods_dir: &Path) -> Result<Vec<PathBuf>, ModError> {
     let mut zips: Vec<PathBuf> = std::fs::read_dir(mods_dir)?
@@ -190,31 +219,30 @@ pub fn save_state(game_dir: &Path, state: &ModsState) -> Result<(), ModError> {
     Ok(())
 }
 
-/// Extracted zip-mod folders under `mods/.cache` that are still enabled.
+/// The extracted folders under `mods/.cache` of the enabled zips in `mods/`;
+/// none while they don't fit together ([`deps::check`]), as the start then stops.
 #[must_use]
 pub fn extracted_mods(cache_dir: &Path) -> Vec<PathBuf> {
-    let game_dir = cache_dir
-        .parent()
-        .and_then(Path::parent)
-        .unwrap_or(cache_dir);
+    let mods_dir = cache_dir.parent().unwrap_or(cache_dir);
+    let game_dir = mods_dir.parent().unwrap_or(mods_dir);
     let state = load_state(game_dir).unwrap_or_else(|_| ModsState::default());
-    let Ok(entries) = std::fs::read_dir(cache_dir) else {
+    let manifests: Vec<Manifest> = mod_zips(mods_dir)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|zip| read_manifest(zip).ok())
+        .filter(|m| state.is_enabled(m.id()))
+        .collect();
+    let enabled: Vec<&Manifest> = manifests.iter().collect();
+    if !deps::check(&enabled, Side::Both).is_empty() {
         return Vec::new();
-    };
-    let mut dirs: Vec<PathBuf> = entries
-        .filter_map(Result::ok)
-        .map(|e| e.path())
-        .filter(|p| p.is_dir() && p.join(MANIFEST).is_file())
+    }
+    let mut dirs: Vec<PathBuf> = manifests
+        .iter()
+        .map(|m| cache_dir.join(extracted_name(m)))
+        .filter(|dir| dir.join(MANIFEST).is_file())
         .collect();
     dirs.sort();
-    dirs.into_iter()
-        .filter(|dir| {
-            let Ok(text) = std::fs::read_to_string(dir.join(MANIFEST)) else {
-                return false;
-            };
-            Manifest::parse(&text).is_ok_and(|m| state.is_enabled(m.id()))
-        })
-        .collect()
+    dirs
 }
 
 /// List zips and their manifests without compiling.
@@ -360,9 +388,7 @@ fn extract_cached(
     steps: &mut Vec<TimedStep>,
 ) -> Result<PathBuf, ModError> {
     let hash = sha256_file(zip_path)?;
-    let extracted = opts
-        .cache_dir
-        .join(format!("{}-{}", manifest.id(), manifest.info.version));
+    let extracted = opts.cache_dir.join(extracted_name(manifest));
     let stamp = extracted.join(".zipsha");
     let started = Instant::now();
     let cached = stamp.is_file()
@@ -779,8 +805,52 @@ mod tests {
         let cache = dir.path().join("mods").join(".cache");
         let hello = cache.join("hello-0.1.0");
         std::fs::create_dir_all(&hello).unwrap();
-        std::fs::write(hello.join(MANIFEST), manifest("hello", "", "")).unwrap();
+        let toml = manifest("hello", "", "");
+        std::fs::write(hello.join(MANIFEST), &toml).unwrap();
+        assert!(extracted_mods(&cache).is_empty(), "no zip, nothing loads");
+        write_zip(dir.path(), "hello", &[(MANIFEST, toml.as_bytes())]);
         assert_eq!(extracted_mods(&cache), vec![hello]);
+        save_state(dir.path(), &ModsState { disabled: vec!["hello".into()] }).unwrap();
+        assert!(extracted_mods(&cache).is_empty(), "off, nothing loads");
+    }
+
+    #[test]
+    fn mods_that_do_not_fit_stop_and_load_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = dir.path().join("mods").join(".cache");
+        let old = manifest("hello", "", "");
+        let new = old.replace("0.1.0", "0.2.0");
+        write_zip(dir.path(), "hello", &[(MANIFEST, old.as_bytes())]);
+        write_zip(dir.path(), "hello-new", &[(MANIFEST, new.as_bytes())]);
+        let err = prepare(&opts(dir.path()), |_| {}).unwrap_err();
+        assert!(err.to_string().contains("hello is installed twice"), "{err}");
+        assert!(extracted_mods(&cache).is_empty());
+
+        std::fs::remove_file(dir.path().join("mods/hello-new.zip")).unwrap();
+        prepare(&opts(dir.path()), |_| {}).unwrap();
+        assert_eq!(extracted_mods(&cache).len(), 1);
+        // An outdated dependency stops the start as a missing one does.
+        let app = manifest("app", "", "[dependencies]\nhello = \"^0.2\"\n");
+        write_zip(dir.path(), "app", &[(MANIFEST, app.as_bytes())]);
+        let err = prepare(&opts(dir.path()), |_| {}).unwrap_err();
+        assert!(err.to_string().contains("app needs hello ^0.2, found 0.1.0"), "{err}");
+        assert!(extracted_mods(&cache).is_empty());
+    }
+
+    #[test]
+    fn an_updated_mod_leaves_no_old_version_behind() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = dir.path().join("mods").join(".cache");
+        let old = cache.join("hello-0.0.9");
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join(MANIFEST), manifest("hello", "", "")).unwrap();
+        let compiled = cache.join("hello").join("x");
+        std::fs::create_dir_all(&compiled).unwrap();
+        let toml = manifest("hello", "", "");
+        write_zip(dir.path(), "hello", &[(MANIFEST, toml.as_bytes())]);
+        prepare(&opts(dir.path()), |_| {}).unwrap();
+        assert_eq!(extracted_mods(&cache), vec![cache.join("hello-0.1.0")]);
+        assert!(compiled.is_dir(), "compile caches stay");
     }
 
     #[test]

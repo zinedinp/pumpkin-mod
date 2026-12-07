@@ -9,9 +9,9 @@
 pub mod mod_client {
     pub mod config {
         /// The config values of the zip mod a client module belongs to. Read live:
-        /// the config screen changes them at once.
+        /// the config screen changes them at once, and so does `set`.
         ///
-        /// Server counterpart: `wit/server/config/config.wit`.
+        /// Server counterpart: `wit/server/config/config.wit` (read only).
         #[allow(dead_code, async_fn_in_trait, unused_imports, clippy::all)]
         pub mod config {
             #[used]
@@ -202,6 +202,203 @@ pub mod mod_client {
                         _ => _rt::invalid_enum_discriminant(),
                     };
                     result24
+                }
+            }
+            #[allow(unused_unsafe, clippy::all)]
+            /// Sets option `id`, checked as the config screen checks it, and saves
+            /// `config/<mod>.toml`; a `config` event follows. Fails for an option the
+            /// mod does not have or a value it does not take (out of range, not a
+            /// choice, the wrong type).
+            #[allow(async_fn_in_trait)]
+            pub fn set(
+                id: &str,
+                value: &Value,
+            ) -> ::core::result::Result<(), _rt::String> {
+                unsafe {
+                    let mut cleanup_list = _rt::Vec::new();
+                    #[cfg_attr(target_pointer_width = "64", repr(align(8)))]
+                    #[cfg_attr(target_pointer_width = "32", repr(align(4)))]
+                    struct RetArea(
+                        [::core::mem::MaybeUninit<
+                            u8,
+                        >; 3 * ::core::mem::size_of::<*const u8>()],
+                    );
+                    let mut ret_area = RetArea(
+                        [::core::mem::MaybeUninit::uninit(); 3
+                            * ::core::mem::size_of::<*const u8>()],
+                    );
+                    let vec0 = id;
+                    let ptr0 = vec0.as_ptr().cast::<u8>();
+                    let len0 = vec0.len();
+                    let (result6_0, result6_1, result6_2) = match value {
+                        Value::Boolean(e) => {
+                            (
+                                0i32,
+                                ::core::mem::MaybeUninit::new(
+                                    i64::from(
+                                        match e {
+                                            true => 1,
+                                            false => 0,
+                                        },
+                                    ) as u64,
+                                ),
+                                0usize,
+                            )
+                        }
+                        Value::Integer(e) => {
+                            (
+                                1i32,
+                                ::core::mem::MaybeUninit::new(_rt::as_i64(e) as u64),
+                                0usize,
+                            )
+                        }
+                        Value::Float(e) => {
+                            (
+                                2i32,
+                                ::core::mem::MaybeUninit::new(
+                                    (_rt::as_f64(e)).to_bits() as i64 as u64,
+                                ),
+                                0usize,
+                            )
+                        }
+                        Value::Text(e) => {
+                            let vec1 = e;
+                            let ptr1 = vec1.as_ptr().cast::<u8>();
+                            let len1 = vec1.len();
+                            (
+                                3i32,
+                                {
+                                    let mut t = ::core::mem::MaybeUninit::<u64>::uninit();
+                                    t.as_mut_ptr().cast::<*mut u8>().write(ptr1.cast_mut());
+                                    t
+                                },
+                                len1,
+                            )
+                        }
+                        Value::Texts(e) => {
+                            let vec3 = e;
+                            let len3 = vec3.len();
+                            let layout3 = _rt::alloc::Layout::from_size_align(
+                                    vec3.len() * (2 * ::core::mem::size_of::<*const u8>()),
+                                    ::core::mem::size_of::<*const u8>(),
+                                )
+                                .unwrap();
+                            let (result3, _cleanup3) = wit_bindgen::rt::Cleanup::new(
+                                layout3,
+                            );
+                            cleanup_list.extend(_cleanup3);
+                            for (i, e) in vec3.into_iter().enumerate() {
+                                let base = result3
+                                    .add(i * (2 * ::core::mem::size_of::<*const u8>()));
+                                {
+                                    let vec2 = e;
+                                    let ptr2 = vec2.as_ptr().cast::<u8>();
+                                    let len2 = vec2.len();
+                                    *base
+                                        .add(::core::mem::size_of::<*const u8>())
+                                        .cast::<usize>() = len2;
+                                    *base.add(0).cast::<*mut u8>() = ptr2.cast_mut();
+                                }
+                            }
+                            (
+                                4i32,
+                                {
+                                    let mut t = ::core::mem::MaybeUninit::<u64>::uninit();
+                                    t.as_mut_ptr().cast::<*mut u8>().write(result3);
+                                    t
+                                },
+                                len3,
+                            )
+                        }
+                        Value::Integers(e) => {
+                            let vec4 = e;
+                            let ptr4 = vec4.as_ptr().cast::<u8>();
+                            let len4 = vec4.len();
+                            (
+                                5i32,
+                                {
+                                    let mut t = ::core::mem::MaybeUninit::<u64>::uninit();
+                                    t.as_mut_ptr().cast::<*mut u8>().write(ptr4.cast_mut());
+                                    t
+                                },
+                                len4,
+                            )
+                        }
+                        Value::Floats(e) => {
+                            let vec5 = e;
+                            let ptr5 = vec5.as_ptr().cast::<u8>();
+                            let len5 = vec5.len();
+                            (
+                                6i32,
+                                {
+                                    let mut t = ::core::mem::MaybeUninit::<u64>::uninit();
+                                    t.as_mut_ptr().cast::<*mut u8>().write(ptr5.cast_mut());
+                                    t
+                                },
+                                len5,
+                            )
+                        }
+                    };
+                    let ptr7 = ret_area.0.as_mut_ptr().cast::<u8>();
+                    #[cfg(target_arch = "wasm32")]
+                    #[link(wasm_import_module = "mod-client:config/config@0.2.0")]
+                    unsafe extern "C" {
+                        #[link_name = "set"]
+                        fn wit_import8(
+                            _: *mut u8,
+                            _: usize,
+                            _: i32,
+                            _: ::core::mem::MaybeUninit<u64>,
+                            _: usize,
+                            _: *mut u8,
+                        );
+                    }
+                    #[cfg(not(target_arch = "wasm32"))]
+                    unsafe extern "C" fn wit_import8(
+                        _: *mut u8,
+                        _: usize,
+                        _: i32,
+                        _: ::core::mem::MaybeUninit<u64>,
+                        _: usize,
+                        _: *mut u8,
+                    ) {
+                        unreachable!()
+                    }
+                    wit_import8(
+                        ptr0.cast_mut(),
+                        len0,
+                        result6_0,
+                        result6_1,
+                        result6_2,
+                        ptr7,
+                    );
+                    let l9 = i32::from(*ptr7.add(0).cast::<u8>());
+                    let result13 = match l9 {
+                        0 => {
+                            let e = ();
+                            Ok(e)
+                        }
+                        1 => {
+                            let e = {
+                                let l10 = *ptr7
+                                    .add(::core::mem::size_of::<*const u8>())
+                                    .cast::<*mut u8>();
+                                let l11 = *ptr7
+                                    .add(2 * ::core::mem::size_of::<*const u8>())
+                                    .cast::<usize>();
+                                let len12 = l11;
+                                let bytes12 = _rt::Vec::from_raw_parts(
+                                    l10.cast(),
+                                    len12,
+                                    len12,
+                                );
+                                _rt::string_lift(bytes12)
+                            };
+                            Err(e)
+                        }
+                        _ => _rt::invalid_enum_discriminant(),
+                    };
+                    result13
                 }
             }
         }
@@ -682,6 +879,8 @@ pub mod mod_client {
                 pub rect: Rect,
                 /// The GUI size.
                 pub screen: Size,
+                /// Window pixels per GUI pixel, for snapping to whole pixels.
+                pub gui_scale: u32,
                 /// Free space left of the menu.
                 pub left: Rect,
                 /// Free space right of the menu, after vanilla's effect column.
@@ -701,6 +900,7 @@ pub mod mod_client {
                         .field("slot-count", &self.slot_count)
                         .field("rect", &self.rect)
                         .field("screen", &self.screen)
+                        .field("gui-scale", &self.gui_scale)
                         .field("left", &self.left)
                         .field("right", &self.right)
                         .field("typing", &self.typing)
@@ -717,11 +917,11 @@ pub mod mod_client {
                     struct RetArea(
                         [::core::mem::MaybeUninit<
                             u8,
-                        >; 64 + 6 * ::core::mem::size_of::<*const u8>()],
+                        >; 72 + 5 * ::core::mem::size_of::<*const u8>()],
                     );
                     let mut ret_area = RetArea(
-                        [::core::mem::MaybeUninit::uninit(); 64
-                            + 6 * ::core::mem::size_of::<*const u8>()],
+                        [::core::mem::MaybeUninit::uninit(); 72
+                            + 5 * ::core::mem::size_of::<*const u8>()],
                     );
                     let ptr0 = ret_area.0.as_mut_ptr().cast::<u8>();
                     #[cfg(target_arch = "wasm32")]
@@ -736,7 +936,7 @@ pub mod mod_client {
                     }
                     wit_import1(ptr0);
                     let l2 = i32::from(*ptr0.add(0).cast::<u8>());
-                    let result26 = match l2 {
+                    let result27 = match l2 {
                         0 => None,
                         1 => {
                             let e = {
@@ -790,7 +990,7 @@ pub mod mod_client {
                                     .cast::<f32>();
                                 let l17 = *ptr0
                                     .add(32 + 5 * ::core::mem::size_of::<*const u8>())
-                                    .cast::<f32>();
+                                    .cast::<i32>();
                                 let l18 = *ptr0
                                     .add(36 + 5 * ::core::mem::size_of::<*const u8>())
                                     .cast::<f32>();
@@ -812,9 +1012,12 @@ pub mod mod_client {
                                 let l24 = *ptr0
                                     .add(60 + 5 * ::core::mem::size_of::<*const u8>())
                                     .cast::<f32>();
-                                let l25 = i32::from(
+                                let l25 = *ptr0
+                                    .add(64 + 5 * ::core::mem::size_of::<*const u8>())
+                                    .cast::<f32>();
+                                let l26 = i32::from(
                                     *ptr0
-                                        .add(64 + 5 * ::core::mem::size_of::<*const u8>())
+                                        .add(68 + 5 * ::core::mem::size_of::<*const u8>())
                                         .cast::<u8>(),
                                 );
                                 MenuInfo {
@@ -832,26 +1035,27 @@ pub mod mod_client {
                                         width: l15,
                                         height: l16,
                                     },
+                                    gui_scale: l17 as u32,
                                     left: super::super::super::mod_client::gui::types::Rect {
-                                        x: l17,
-                                        y: l18,
-                                        width: l19,
-                                        height: l20,
+                                        x: l18,
+                                        y: l19,
+                                        width: l20,
+                                        height: l21,
                                     },
                                     right: super::super::super::mod_client::gui::types::Rect {
-                                        x: l21,
-                                        y: l22,
-                                        width: l23,
-                                        height: l24,
+                                        x: l22,
+                                        y: l23,
+                                        width: l24,
+                                        height: l25,
                                     },
-                                    typing: _rt::bool_lift(l25 as u8),
+                                    typing: _rt::bool_lift(l26 as u8),
                                 }
                             };
                             Some(e)
                         }
                         _ => _rt::invalid_enum_discriminant(),
                     };
-                    result26
+                    result27
                 }
             }
             #[allow(unused_unsafe, clippy::all)]
@@ -926,6 +1130,74 @@ pub mod mod_client {
                     );
                     let result12 = result11;
                     result12
+                }
+            }
+        }
+        /// The player's key mappings, as the controls screen binds them.
+        #[allow(dead_code, async_fn_in_trait, unused_imports, clippy::all)]
+        pub mod key_mappings {
+            #[used]
+            #[doc(hidden)]
+            static __FORCE_SECTION_REF: fn() = super::super::super::__link_custom_section_describing_imports;
+            use super::super::super::_rt;
+            #[allow(unused_unsafe, clippy::all)]
+            /// The key mapping `name` is bound to, as vanilla names keys
+            /// (`key.inventory` gives `key.keyboard.e`, `key.attack` gives
+            /// `key.mouse.left`); `key.keyboard.unknown` while unbound, none for a
+            /// mapping the client does not have.
+            #[allow(async_fn_in_trait)]
+            pub fn bound_key(name: &str) -> ::core::option::Option<_rt::String> {
+                unsafe {
+                    #[cfg_attr(target_pointer_width = "64", repr(align(8)))]
+                    #[cfg_attr(target_pointer_width = "32", repr(align(4)))]
+                    struct RetArea(
+                        [::core::mem::MaybeUninit<
+                            u8,
+                        >; 3 * ::core::mem::size_of::<*const u8>()],
+                    );
+                    let mut ret_area = RetArea(
+                        [::core::mem::MaybeUninit::uninit(); 3
+                            * ::core::mem::size_of::<*const u8>()],
+                    );
+                    let vec0 = name;
+                    let ptr0 = vec0.as_ptr().cast::<u8>();
+                    let len0 = vec0.len();
+                    let ptr1 = ret_area.0.as_mut_ptr().cast::<u8>();
+                    #[cfg(target_arch = "wasm32")]
+                    #[link(wasm_import_module = "mod-client:gui/key-mappings@0.2.0")]
+                    unsafe extern "C" {
+                        #[link_name = "bound-key"]
+                        fn wit_import2(_: *mut u8, _: usize, _: *mut u8);
+                    }
+                    #[cfg(not(target_arch = "wasm32"))]
+                    unsafe extern "C" fn wit_import2(_: *mut u8, _: usize, _: *mut u8) {
+                        unreachable!()
+                    }
+                    wit_import2(ptr0.cast_mut(), len0, ptr1);
+                    let l3 = i32::from(*ptr1.add(0).cast::<u8>());
+                    let result7 = match l3 {
+                        0 => None,
+                        1 => {
+                            let e = {
+                                let l4 = *ptr1
+                                    .add(::core::mem::size_of::<*const u8>())
+                                    .cast::<*mut u8>();
+                                let l5 = *ptr1
+                                    .add(2 * ::core::mem::size_of::<*const u8>())
+                                    .cast::<usize>();
+                                let len6 = l5;
+                                let bytes6 = _rt::Vec::from_raw_parts(
+                                    l4.cast(),
+                                    len6,
+                                    len6,
+                                );
+                                _rt::string_lift(bytes6)
+                            };
+                            Some(e)
+                        }
+                        _ => _rt::invalid_enum_discriminant(),
+                    };
+                    result7
                 }
             }
         }
@@ -1120,8 +1392,17 @@ pub mod mod_client {
             pub struct ProgressOp {
                 pub sprite: _rt::String,
                 pub rect: Rect,
+                /// The way it fills: `up` grows from the bottom edge.
                 pub direction: Direction,
                 pub ticks: u32,
+                /// Starts full and empties instead, like JEI's furnace flame
+                /// burning down (`IDrawableAnimated` inverted).
+                pub shrink: bool,
+                /// Lengths in GUI pixels along `direction`, each shown for an equal
+                /// share of `ticks`, like the brewing stand's bubbles (0, 6, 11, 16,
+                /// 20, 24, 29 upward); `shrink` plays them backwards. Empty: a
+                /// smooth fill.
+                pub steps: _rt::Vec<f32>,
             }
             impl ::core::fmt::Debug for ProgressOp {
                 fn fmt(
@@ -1133,6 +1414,34 @@ pub mod mod_client {
                         .field("rect", &self.rect)
                         .field("direction", &self.direction)
                         .field("ticks", &self.ticks)
+                        .field("shrink", &self.shrink)
+                        .field("steps", &self.steps)
+                        .finish()
+                }
+            }
+            /// The next `count` ops draw only while the mouse is over region
+            /// `region` of this panel (`hovered`), or only while it is not. Before
+            /// an item they draw under it, after it over it (vanilla's
+            /// `slot_highlight_back` and `_front`); a pair swaps a sprite for its
+            /// highlight (JEI's `button_highlight`). The region under the mouse is
+            /// the one a click would go to: one covered by a later region or by a
+            /// modal panel is not. Ops inside may be `hover` ops again.
+            #[repr(C)]
+            #[derive(Clone, Copy)]
+            pub struct HoverOp {
+                pub region: u32,
+                pub hovered: bool,
+                pub count: u32,
+            }
+            impl ::core::fmt::Debug for HoverOp {
+                fn fmt(
+                    &self,
+                    f: &mut ::core::fmt::Formatter<'_>,
+                ) -> ::core::fmt::Result {
+                    f.debug_struct("HoverOp")
+                        .field("region", &self.region)
+                        .field("hovered", &self.hovered)
+                        .field("count", &self.count)
                         .finish()
                 }
             }
@@ -1203,6 +1512,7 @@ pub mod mod_client {
                 Tooltip(TooltipOp),
                 Entity(EntityOp),
                 Field(FieldOp),
+                Hover(HoverOp),
             }
             impl ::core::fmt::Debug for Op {
                 fn fmt(
@@ -1222,6 +1532,7 @@ pub mod mod_client {
                         Op::Tooltip(e) => f.debug_tuple("Op::Tooltip").field(e).finish(),
                         Op::Entity(e) => f.debug_tuple("Op::Entity").field(e).finish(),
                         Op::Field(e) => f.debug_tuple("Op::Field").field(e).finish(),
+                        Op::Hover(e) => f.debug_tuple("Op::Hover").field(e).finish(),
                     }
                 }
             }
@@ -1312,6 +1623,11 @@ pub mod mod_client {
                 pub keys: _rt::Vec<KeyBinding>,
                 /// Takes every click and key while set (a screen over the menu).
                 pub modal: bool,
+                /// With `modal`: Melon hides the open menu while the panel shows
+                /// and draws a screen's background under it (the world blurred and
+                /// dimmed, vanilla's `Screen.extractBackground`), as JEI's recipe
+                /// screen takes the menu's place.
+                pub hides_menu: bool,
             }
             impl ::core::fmt::Debug for Content {
                 fn fmt(
@@ -1323,6 +1639,7 @@ pub mod mod_client {
                         .field("regions", &self.regions)
                         .field("keys", &self.keys)
                         .field("modal", &self.modal)
+                        .field("hides-menu", &self.hides_menu)
                         .finish()
                 }
             }
@@ -1337,17 +1654,18 @@ pub mod mod_client {
                         regions: regions0,
                         keys: keys0,
                         modal: modal0,
+                        hides_menu: hides_menu0,
                     } = content;
-                    let vec37 = ops0;
-                    let len37 = vec37.len();
-                    let layout37 = _rt::alloc::Layout::from_size_align(
-                            vec37.len() * (24 + 7 * ::core::mem::size_of::<*const u8>()),
+                    let vec39 = ops0;
+                    let len39 = vec39.len();
+                    let layout39 = _rt::alloc::Layout::from_size_align(
+                            vec39.len() * (24 + 7 * ::core::mem::size_of::<*const u8>()),
                             ::core::mem::size_of::<*const u8>(),
                         )
                         .unwrap();
-                    let (result37, _cleanup37) = wit_bindgen::rt::Cleanup::new(layout37);
-                    for (i, e) in vec37.into_iter().enumerate() {
-                        let base = result37
+                    let (result39, _cleanup39) = wit_bindgen::rt::Cleanup::new(layout39);
+                    for (i, e) in vec39.into_iter().enumerate() {
+                        let base = result39
                             .add(i * (24 + 7 * ::core::mem::size_of::<*const u8>()));
                         {
                             match e {
@@ -1717,6 +2035,8 @@ pub mod mod_client {
                                         rect: rect25,
                                         direction: direction25,
                                         ticks: ticks25,
+                                        shrink: shrink25,
+                                        steps: steps25,
                                     } = e;
                                     let vec26 = sprite25;
                                     let ptr26 = vec26.as_ptr().cast::<u8>();
@@ -1751,151 +2071,186 @@ pub mod mod_client {
                                     *base
                                         .add(20 + 3 * ::core::mem::size_of::<*const u8>())
                                         .cast::<i32>() = _rt::as_i32(ticks25);
+                                    *base
+                                        .add(24 + 3 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<u8>() = (match shrink25 {
+                                        true => 1,
+                                        false => 0,
+                                    }) as u8;
+                                    let vec28 = steps25;
+                                    let ptr28 = vec28.as_ptr().cast::<u8>();
+                                    let len28 = vec28.len();
+                                    *base
+                                        .add(24 + 5 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<usize>() = len28;
+                                    *base
+                                        .add(24 + 4 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<*mut u8>() = ptr28.cast_mut();
                                 }
                                 Op::Tooltip(e) => {
                                     *base.add(0).cast::<u8>() = (7i32) as u8;
-                                    let TooltipOp { rect: rect28, lines: lines28 } = e;
+                                    let TooltipOp { rect: rect29, lines: lines29 } = e;
                                     let super::super::super::mod_client::gui::types::Rect {
-                                        x: x29,
-                                        y: y29,
-                                        width: width29,
-                                        height: height29,
-                                    } = rect28;
+                                        x: x30,
+                                        y: y30,
+                                        width: width30,
+                                        height: height30,
+                                    } = rect29;
                                     *base
                                         .add(::core::mem::size_of::<*const u8>())
-                                        .cast::<f32>() = _rt::as_f32(x29);
+                                        .cast::<f32>() = _rt::as_f32(x30);
                                     *base
                                         .add(4 + 1 * ::core::mem::size_of::<*const u8>())
-                                        .cast::<f32>() = _rt::as_f32(y29);
+                                        .cast::<f32>() = _rt::as_f32(y30);
                                     *base
                                         .add(8 + 1 * ::core::mem::size_of::<*const u8>())
-                                        .cast::<f32>() = _rt::as_f32(width29);
+                                        .cast::<f32>() = _rt::as_f32(width30);
                                     *base
                                         .add(12 + 1 * ::core::mem::size_of::<*const u8>())
-                                        .cast::<f32>() = _rt::as_f32(height29);
-                                    let vec31 = lines28;
-                                    let len31 = vec31.len();
-                                    let layout31 = _rt::alloc::Layout::from_size_align(
-                                            vec31.len() * (2 * ::core::mem::size_of::<*const u8>()),
+                                        .cast::<f32>() = _rt::as_f32(height30);
+                                    let vec32 = lines29;
+                                    let len32 = vec32.len();
+                                    let layout32 = _rt::alloc::Layout::from_size_align(
+                                            vec32.len() * (2 * ::core::mem::size_of::<*const u8>()),
                                             ::core::mem::size_of::<*const u8>(),
                                         )
                                         .unwrap();
-                                    let (result31, _cleanup31) = wit_bindgen::rt::Cleanup::new(
-                                        layout31,
+                                    let (result32, _cleanup32) = wit_bindgen::rt::Cleanup::new(
+                                        layout32,
                                     );
-                                    cleanup_list.extend(_cleanup31);
-                                    for (i, e) in vec31.into_iter().enumerate() {
-                                        let base = result31
+                                    cleanup_list.extend(_cleanup32);
+                                    for (i, e) in vec32.into_iter().enumerate() {
+                                        let base = result32
                                             .add(i * (2 * ::core::mem::size_of::<*const u8>()));
                                         {
-                                            let vec30 = e;
-                                            let ptr30 = vec30.as_ptr().cast::<u8>();
-                                            let len30 = vec30.len();
+                                            let vec31 = e;
+                                            let ptr31 = vec31.as_ptr().cast::<u8>();
+                                            let len31 = vec31.len();
                                             *base
                                                 .add(::core::mem::size_of::<*const u8>())
-                                                .cast::<usize>() = len30;
-                                            *base.add(0).cast::<*mut u8>() = ptr30.cast_mut();
+                                                .cast::<usize>() = len31;
+                                            *base.add(0).cast::<*mut u8>() = ptr31.cast_mut();
                                         }
                                     }
                                     *base
                                         .add(16 + 2 * ::core::mem::size_of::<*const u8>())
-                                        .cast::<usize>() = len31;
+                                        .cast::<usize>() = len32;
                                     *base
                                         .add(16 + 1 * ::core::mem::size_of::<*const u8>())
-                                        .cast::<*mut u8>() = result31;
+                                        .cast::<*mut u8>() = result32;
                                 }
                                 Op::Entity(e) => {
                                     *base.add(0).cast::<u8>() = (8i32) as u8;
-                                    let EntityOp { entity: entity32, rect: rect32 } = e;
-                                    let vec33 = entity32;
-                                    let ptr33 = vec33.as_ptr().cast::<u8>();
-                                    let len33 = vec33.len();
+                                    let EntityOp { entity: entity33, rect: rect33 } = e;
+                                    let vec34 = entity33;
+                                    let ptr34 = vec34.as_ptr().cast::<u8>();
+                                    let len34 = vec34.len();
                                     *base
                                         .add(2 * ::core::mem::size_of::<*const u8>())
-                                        .cast::<usize>() = len33;
+                                        .cast::<usize>() = len34;
                                     *base
                                         .add(::core::mem::size_of::<*const u8>())
-                                        .cast::<*mut u8>() = ptr33.cast_mut();
+                                        .cast::<*mut u8>() = ptr34.cast_mut();
                                     let super::super::super::mod_client::gui::types::Rect {
-                                        x: x34,
-                                        y: y34,
-                                        width: width34,
-                                        height: height34,
-                                    } = rect32;
+                                        x: x35,
+                                        y: y35,
+                                        width: width35,
+                                        height: height35,
+                                    } = rect33;
                                     *base
                                         .add(3 * ::core::mem::size_of::<*const u8>())
-                                        .cast::<f32>() = _rt::as_f32(x34);
+                                        .cast::<f32>() = _rt::as_f32(x35);
                                     *base
                                         .add(4 + 3 * ::core::mem::size_of::<*const u8>())
-                                        .cast::<f32>() = _rt::as_f32(y34);
+                                        .cast::<f32>() = _rt::as_f32(y35);
                                     *base
                                         .add(8 + 3 * ::core::mem::size_of::<*const u8>())
-                                        .cast::<f32>() = _rt::as_f32(width34);
+                                        .cast::<f32>() = _rt::as_f32(width35);
                                     *base
                                         .add(12 + 3 * ::core::mem::size_of::<*const u8>())
-                                        .cast::<f32>() = _rt::as_f32(height34);
+                                        .cast::<f32>() = _rt::as_f32(height35);
                                 }
                                 Op::Field(e) => {
                                     *base.add(0).cast::<u8>() = (9i32) as u8;
-                                    let FieldOp { field: field35, rect: rect35 } = e;
+                                    let FieldOp { field: field36, rect: rect36 } = e;
                                     *base
                                         .add(::core::mem::size_of::<*const u8>())
-                                        .cast::<i32>() = _rt::as_i32(field35);
+                                        .cast::<i32>() = _rt::as_i32(field36);
                                     let super::super::super::mod_client::gui::types::Rect {
-                                        x: x36,
-                                        y: y36,
-                                        width: width36,
-                                        height: height36,
-                                    } = rect35;
+                                        x: x37,
+                                        y: y37,
+                                        width: width37,
+                                        height: height37,
+                                    } = rect36;
                                     *base
                                         .add(4 + 1 * ::core::mem::size_of::<*const u8>())
-                                        .cast::<f32>() = _rt::as_f32(x36);
+                                        .cast::<f32>() = _rt::as_f32(x37);
                                     *base
                                         .add(8 + 1 * ::core::mem::size_of::<*const u8>())
-                                        .cast::<f32>() = _rt::as_f32(y36);
+                                        .cast::<f32>() = _rt::as_f32(y37);
                                     *base
                                         .add(12 + 1 * ::core::mem::size_of::<*const u8>())
-                                        .cast::<f32>() = _rt::as_f32(width36);
+                                        .cast::<f32>() = _rt::as_f32(width37);
                                     *base
                                         .add(16 + 1 * ::core::mem::size_of::<*const u8>())
-                                        .cast::<f32>() = _rt::as_f32(height36);
+                                        .cast::<f32>() = _rt::as_f32(height37);
+                                }
+                                Op::Hover(e) => {
+                                    *base.add(0).cast::<u8>() = (10i32) as u8;
+                                    let HoverOp {
+                                        region: region38,
+                                        hovered: hovered38,
+                                        count: count38,
+                                    } = e;
+                                    *base
+                                        .add(::core::mem::size_of::<*const u8>())
+                                        .cast::<i32>() = _rt::as_i32(region38);
+                                    *base
+                                        .add(4 + 1 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<u8>() = (match hovered38 {
+                                        true => 1,
+                                        false => 0,
+                                    }) as u8;
+                                    *base
+                                        .add(8 + 1 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<i32>() = _rt::as_i32(count38);
                                 }
                             }
                         }
                     }
-                    let vec40 = regions0;
-                    let len40 = vec40.len();
-                    let layout40 = _rt::alloc::Layout::from_size_align(
-                            vec40.len() * 32,
+                    let vec42 = regions0;
+                    let len42 = vec42.len();
+                    let layout42 = _rt::alloc::Layout::from_size_align(
+                            vec42.len() * 32,
                             4,
                         )
                         .unwrap();
-                    let (result40, _cleanup40) = wit_bindgen::rt::Cleanup::new(layout40);
-                    for (i, e) in vec40.into_iter().enumerate() {
-                        let base = result40.add(i * 32);
+                    let (result42, _cleanup42) = wit_bindgen::rt::Cleanup::new(layout42);
+                    for (i, e) in vec42.into_iter().enumerate() {
+                        let base = result42.add(i * 32);
                         {
                             let Region {
-                                id: id38,
-                                rect: rect38,
-                                scroll: scroll38,
-                                hover: hover38,
+                                id: id40,
+                                rect: rect40,
+                                scroll: scroll40,
+                                hover: hover40,
                             } = e;
-                            *base.add(0).cast::<i32>() = _rt::as_i32(id38);
+                            *base.add(0).cast::<i32>() = _rt::as_i32(id40);
                             let super::super::super::mod_client::gui::types::Rect {
-                                x: x39,
-                                y: y39,
-                                width: width39,
-                                height: height39,
-                            } = rect38;
-                            *base.add(4).cast::<f32>() = _rt::as_f32(x39);
-                            *base.add(8).cast::<f32>() = _rt::as_f32(y39);
-                            *base.add(12).cast::<f32>() = _rt::as_f32(width39);
-                            *base.add(16).cast::<f32>() = _rt::as_f32(height39);
-                            *base.add(20).cast::<u8>() = (match scroll38 {
+                                x: x41,
+                                y: y41,
+                                width: width41,
+                                height: height41,
+                            } = rect40;
+                            *base.add(4).cast::<f32>() = _rt::as_f32(x41);
+                            *base.add(8).cast::<f32>() = _rt::as_f32(y41);
+                            *base.add(12).cast::<f32>() = _rt::as_f32(width41);
+                            *base.add(16).cast::<f32>() = _rt::as_f32(height41);
+                            *base.add(20).cast::<u8>() = (match scroll40 {
                                 true => 1,
                                 false => 0,
                             }) as u8;
-                            match hover38 {
+                            match hover40 {
                                 Some(e) => {
                                     *base.add(24).cast::<u8>() = (1i32) as u8;
                                     *base.add(28).cast::<i32>() = _rt::as_i32(e);
@@ -1906,46 +2261,46 @@ pub mod mod_client {
                             };
                         }
                     }
-                    let vec43 = keys0;
-                    let len43 = vec43.len();
-                    let layout43 = _rt::alloc::Layout::from_size_align(
-                            vec43.len() * (3 * ::core::mem::size_of::<*const u8>()),
+                    let vec45 = keys0;
+                    let len45 = vec45.len();
+                    let layout45 = _rt::alloc::Layout::from_size_align(
+                            vec45.len() * (3 * ::core::mem::size_of::<*const u8>()),
                             ::core::mem::size_of::<*const u8>(),
                         )
                         .unwrap();
-                    let (result43, _cleanup43) = wit_bindgen::rt::Cleanup::new(layout43);
-                    for (i, e) in vec43.into_iter().enumerate() {
-                        let base = result43
+                    let (result45, _cleanup45) = wit_bindgen::rt::Cleanup::new(layout45);
+                    for (i, e) in vec45.into_iter().enumerate() {
+                        let base = result45
                             .add(i * (3 * ::core::mem::size_of::<*const u8>()));
                         {
                             let KeyBinding {
-                                key: key41,
-                                control: control41,
-                                when: when41,
+                                key: key43,
+                                control: control43,
+                                when: when43,
                             } = e;
-                            let vec42 = key41;
-                            let ptr42 = vec42.as_ptr().cast::<u8>();
-                            let len42 = vec42.len();
+                            let vec44 = key43;
+                            let ptr44 = vec44.as_ptr().cast::<u8>();
+                            let len44 = vec44.len();
                             *base
                                 .add(::core::mem::size_of::<*const u8>())
-                                .cast::<usize>() = len42;
-                            *base.add(0).cast::<*mut u8>() = ptr42.cast_mut();
+                                .cast::<usize>() = len44;
+                            *base.add(0).cast::<*mut u8>() = ptr44.cast_mut();
                             *base
                                 .add(2 * ::core::mem::size_of::<*const u8>())
-                                .cast::<u8>() = (match control41 {
+                                .cast::<u8>() = (match control43 {
                                 true => 1,
                                 false => 0,
                             }) as u8;
                             *base
                                 .add(1 + 2 * ::core::mem::size_of::<*const u8>())
-                                .cast::<u8>() = (when41.clone() as i32) as u8;
+                                .cast::<u8>() = (when43.clone() as i32) as u8;
                         }
                     }
                     #[cfg(target_arch = "wasm32")]
                     #[link(wasm_import_module = "mod-client:gui/panel@0.2.0")]
                     unsafe extern "C" {
                         #[link_name = "set"]
-                        fn wit_import44(
+                        fn wit_import46(
                             _: i32,
                             _: *mut u8,
                             _: usize,
@@ -1953,11 +2308,12 @@ pub mod mod_client {
                             _: usize,
                             _: *mut u8,
                             _: usize,
+                            _: i32,
                             _: i32,
                         );
                     }
                     #[cfg(not(target_arch = "wasm32"))]
-                    unsafe extern "C" fn wit_import44(
+                    unsafe extern "C" fn wit_import46(
                         _: i32,
                         _: *mut u8,
                         _: usize,
@@ -1965,19 +2321,24 @@ pub mod mod_client {
                         _: usize,
                         _: *mut u8,
                         _: usize,
+                        _: i32,
                         _: i32,
                     ) {
                         unreachable!()
                     }
-                    wit_import44(
+                    wit_import46(
                         layer.clone() as i32,
-                        result37,
-                        len37,
-                        result40,
-                        len40,
-                        result43,
-                        len43,
+                        result39,
+                        len39,
+                        result42,
+                        len42,
+                        result45,
+                        len45,
                         match modal0 {
+                            true => 1,
+                            false => 0,
+                        },
+                        match hides_menu0 {
                             true => 1,
                             false => 0,
                         },
@@ -3012,6 +3373,7 @@ pub mod mod_client {
                 pub y: f32,
                 /// Positive away from the player.
                 pub lines: f32,
+                pub modifiers: Modifiers,
             }
             impl ::core::fmt::Debug for Scroll {
                 fn fmt(
@@ -3023,6 +3385,7 @@ pub mod mod_client {
                         .field("x", &self.x)
                         .field("y", &self.y)
                         .field("lines", &self.lines)
+                        .field("modifiers", &self.modifiers)
                         .finish()
                 }
             }
@@ -3591,6 +3954,156 @@ pub mod mod_client {
                 }
             }
             #[allow(unused_unsafe, clippy::all)]
+            /// `client.inventory`: puts `stack` on the mouse in the creative menu,
+            /// onto a carried stack of the same item up to its most (JEI's give
+            /// mode `mouse-pickup`). The menu then places or drops it as vanilla's
+            /// does, with its packets. Fails outside the creative menu.
+            #[allow(async_fn_in_trait)]
+            pub fn carry(stack: &ItemStack) -> ::core::result::Result<(), _rt::String> {
+                unsafe {
+                    #[cfg_attr(target_pointer_width = "64", repr(align(8)))]
+                    #[cfg_attr(target_pointer_width = "32", repr(align(4)))]
+                    struct RetArea(
+                        [::core::mem::MaybeUninit<
+                            u8,
+                        >; 3 * ::core::mem::size_of::<*const u8>()],
+                    );
+                    let mut ret_area = RetArea(
+                        [::core::mem::MaybeUninit::uninit(); 3
+                            * ::core::mem::size_of::<*const u8>()],
+                    );
+                    let super::super::super::mod_client::items::stack::ItemStack {
+                        id: id0,
+                        count: count0,
+                        components: components0,
+                    } = stack;
+                    let vec1 = id0;
+                    let ptr1 = vec1.as_ptr().cast::<u8>();
+                    let len1 = vec1.len();
+                    let vec2 = components0;
+                    let ptr2 = vec2.as_ptr().cast::<u8>();
+                    let len2 = vec2.len();
+                    let ptr3 = ret_area.0.as_mut_ptr().cast::<u8>();
+                    #[cfg(target_arch = "wasm32")]
+                    #[link(wasm_import_module = "mod-client:player/actions@0.2.0")]
+                    unsafe extern "C" {
+                        #[link_name = "carry"]
+                        fn wit_import4(
+                            _: *mut u8,
+                            _: usize,
+                            _: i32,
+                            _: *mut u8,
+                            _: usize,
+                            _: *mut u8,
+                        );
+                    }
+                    #[cfg(not(target_arch = "wasm32"))]
+                    unsafe extern "C" fn wit_import4(
+                        _: *mut u8,
+                        _: usize,
+                        _: i32,
+                        _: *mut u8,
+                        _: usize,
+                        _: *mut u8,
+                    ) {
+                        unreachable!()
+                    }
+                    wit_import4(
+                        ptr1.cast_mut(),
+                        len1,
+                        _rt::as_i32(count0),
+                        ptr2.cast_mut(),
+                        len2,
+                        ptr3,
+                    );
+                    let l5 = i32::from(*ptr3.add(0).cast::<u8>());
+                    let result9 = match l5 {
+                        0 => {
+                            let e = ();
+                            Ok(e)
+                        }
+                        1 => {
+                            let e = {
+                                let l6 = *ptr3
+                                    .add(::core::mem::size_of::<*const u8>())
+                                    .cast::<*mut u8>();
+                                let l7 = *ptr3
+                                    .add(2 * ::core::mem::size_of::<*const u8>())
+                                    .cast::<usize>();
+                                let len8 = l7;
+                                let bytes8 = _rt::Vec::from_raw_parts(
+                                    l6.cast(),
+                                    len8,
+                                    len8,
+                                );
+                                _rt::string_lift(bytes8)
+                            };
+                            Err(e)
+                        }
+                        _ => _rt::invalid_enum_discriminant(),
+                    };
+                    result9
+                }
+            }
+            #[allow(unused_unsafe, clippy::all)]
+            /// Opens Melon's config screen of the module's mod over the game.
+            /// Needs no permission; fails for a mod without config.
+            #[allow(async_fn_in_trait)]
+            pub fn open_config() -> ::core::result::Result<(), _rt::String> {
+                unsafe {
+                    #[cfg_attr(target_pointer_width = "64", repr(align(8)))]
+                    #[cfg_attr(target_pointer_width = "32", repr(align(4)))]
+                    struct RetArea(
+                        [::core::mem::MaybeUninit<
+                            u8,
+                        >; 3 * ::core::mem::size_of::<*const u8>()],
+                    );
+                    let mut ret_area = RetArea(
+                        [::core::mem::MaybeUninit::uninit(); 3
+                            * ::core::mem::size_of::<*const u8>()],
+                    );
+                    let ptr0 = ret_area.0.as_mut_ptr().cast::<u8>();
+                    #[cfg(target_arch = "wasm32")]
+                    #[link(wasm_import_module = "mod-client:player/actions@0.2.0")]
+                    unsafe extern "C" {
+                        #[link_name = "open-config"]
+                        fn wit_import1(_: *mut u8);
+                    }
+                    #[cfg(not(target_arch = "wasm32"))]
+                    unsafe extern "C" fn wit_import1(_: *mut u8) {
+                        unreachable!()
+                    }
+                    wit_import1(ptr0);
+                    let l2 = i32::from(*ptr0.add(0).cast::<u8>());
+                    let result6 = match l2 {
+                        0 => {
+                            let e = ();
+                            Ok(e)
+                        }
+                        1 => {
+                            let e = {
+                                let l3 = *ptr0
+                                    .add(::core::mem::size_of::<*const u8>())
+                                    .cast::<*mut u8>();
+                                let l4 = *ptr0
+                                    .add(2 * ::core::mem::size_of::<*const u8>())
+                                    .cast::<usize>();
+                                let len5 = l4;
+                                let bytes5 = _rt::Vec::from_raw_parts(
+                                    l3.cast(),
+                                    len5,
+                                    len5,
+                                );
+                                _rt::string_lift(bytes5)
+                            };
+                            Err(e)
+                        }
+                        _ => _rt::invalid_enum_discriminant(),
+                    };
+                    result6
+                }
+            }
+            #[allow(unused_unsafe, clippy::all)]
             /// `client.command`: sends `/command` (without the slash).
             #[allow(async_fn_in_trait)]
             pub fn command(command: &str) -> ::core::result::Result<(), _rt::String> {
@@ -4048,6 +4561,699 @@ pub mod mod_client {
                     );
                     let result50 = result49;
                     result50
+                }
+            }
+        }
+        /// What items do outside recipes, for the categories recipe viewers show
+        /// beside them (JEI's fuel, composting, anvil and grindstone). Worked out
+        /// from the client's item data; datapacks of the server stay unseen.
+        #[allow(dead_code, async_fn_in_trait, unused_imports, clippy::all)]
+        pub mod item_uses {
+            #[used]
+            #[doc(hidden)]
+            static __FORCE_SECTION_REF: fn() = super::super::super::__link_custom_section_describing_imports;
+            use super::super::super::_rt;
+            pub type ItemStack = super::super::super::mod_client::items::stack::ItemStack;
+            /// An item that burns in furnaces (its `cooking_fuel` component).
+            #[derive(Clone)]
+            pub struct Fuel {
+                pub item: ItemStack,
+                /// Ticks it burns in a furnace.
+                pub burn_ticks: u32,
+                /// How fast a furnace cooks with it; 1 is normal.
+                pub speed: f32,
+                /// Ticks it burns in a blast furnace or smoker.
+                pub fast_burn_ticks: u32,
+                /// How fast those cook with it.
+                pub fast_speed: f32,
+            }
+            impl ::core::fmt::Debug for Fuel {
+                fn fmt(
+                    &self,
+                    f: &mut ::core::fmt::Formatter<'_>,
+                ) -> ::core::fmt::Result {
+                    f.debug_struct("Fuel")
+                        .field("item", &self.item)
+                        .field("burn-ticks", &self.burn_ticks)
+                        .field("speed", &self.speed)
+                        .field("fast-burn-ticks", &self.fast_burn_ticks)
+                        .field("fast-speed", &self.fast_speed)
+                        .finish()
+                }
+            }
+            /// An item a composter takes (its `compostable` component).
+            #[derive(Clone)]
+            pub struct Compostable {
+                pub item: ItemStack,
+                /// The chance one raises the composter's level, 0 to 1.
+                pub chance: f32,
+            }
+            impl ::core::fmt::Debug for Compostable {
+                fn fmt(
+                    &self,
+                    f: &mut ::core::fmt::Formatter<'_>,
+                ) -> ::core::fmt::Result {
+                    f.debug_struct("Compostable")
+                        .field("item", &self.item)
+                        .field("chance", &self.chance)
+                        .finish()
+                }
+            }
+            /// Stacks for an anvil's or grindstone's two inputs and its result,
+            /// shown together by index; a list of one goes with every index, an
+            /// empty one leaves its slot empty.
+            #[derive(Clone)]
+            pub struct StationUse {
+                /// Unique in its list (`self-repair/minecraft:iron_sword`).
+                pub id: _rt::String,
+                pub left: _rt::Vec<ItemStack>,
+                pub right: _rt::Vec<ItemStack>,
+                pub outputs: _rt::Vec<ItemStack>,
+                /// The anvil's cost in levels for each output; empty for the
+                /// grindstone.
+                pub costs: _rt::Vec<u32>,
+            }
+            impl ::core::fmt::Debug for StationUse {
+                fn fmt(
+                    &self,
+                    f: &mut ::core::fmt::Formatter<'_>,
+                ) -> ::core::fmt::Result {
+                    f.debug_struct("StationUse")
+                        .field("id", &self.id)
+                        .field("left", &self.left)
+                        .field("right", &self.right)
+                        .field("outputs", &self.outputs)
+                        .field("costs", &self.costs)
+                        .finish()
+                }
+            }
+            #[allow(unused_unsafe, clippy::all)]
+            /// Every fuel, by furnace burn time.
+            #[allow(async_fn_in_trait)]
+            pub fn fuels() -> _rt::Vec<Fuel> {
+                unsafe {
+                    #[cfg_attr(target_pointer_width = "64", repr(align(8)))]
+                    #[cfg_attr(target_pointer_width = "32", repr(align(4)))]
+                    struct RetArea(
+                        [::core::mem::MaybeUninit<
+                            u8,
+                        >; 2 * ::core::mem::size_of::<*const u8>()],
+                    );
+                    let mut ret_area = RetArea(
+                        [::core::mem::MaybeUninit::uninit(); 2
+                            * ::core::mem::size_of::<*const u8>()],
+                    );
+                    let ptr0 = ret_area.0.as_mut_ptr().cast::<u8>();
+                    #[cfg(target_arch = "wasm32")]
+                    #[link(wasm_import_module = "mod-client:recipes/item-uses@0.2.0")]
+                    unsafe extern "C" {
+                        #[link_name = "fuels"]
+                        fn wit_import1(_: *mut u8);
+                    }
+                    #[cfg(not(target_arch = "wasm32"))]
+                    unsafe extern "C" fn wit_import1(_: *mut u8) {
+                        unreachable!()
+                    }
+                    wit_import1(ptr0);
+                    let l2 = *ptr0.add(0).cast::<*mut u8>();
+                    let l3 = *ptr0
+                        .add(::core::mem::size_of::<*const u8>())
+                        .cast::<usize>();
+                    let base15 = l2;
+                    let len15 = l3;
+                    let mut result15 = _rt::Vec::with_capacity(len15);
+                    for i in 0..len15 {
+                        let base = base15
+                            .add(i * (16 + 5 * ::core::mem::size_of::<*const u8>()));
+                        let e15 = {
+                            let l4 = *base.add(0).cast::<*mut u8>();
+                            let l5 = *base
+                                .add(::core::mem::size_of::<*const u8>())
+                                .cast::<usize>();
+                            let len6 = l5;
+                            let bytes6 = _rt::Vec::from_raw_parts(l4.cast(), len6, len6);
+                            let l7 = *base
+                                .add(2 * ::core::mem::size_of::<*const u8>())
+                                .cast::<i32>();
+                            let l8 = *base
+                                .add(3 * ::core::mem::size_of::<*const u8>())
+                                .cast::<*mut u8>();
+                            let l9 = *base
+                                .add(4 * ::core::mem::size_of::<*const u8>())
+                                .cast::<usize>();
+                            let len10 = l9;
+                            let l11 = *base
+                                .add(5 * ::core::mem::size_of::<*const u8>())
+                                .cast::<i32>();
+                            let l12 = *base
+                                .add(4 + 5 * ::core::mem::size_of::<*const u8>())
+                                .cast::<f32>();
+                            let l13 = *base
+                                .add(8 + 5 * ::core::mem::size_of::<*const u8>())
+                                .cast::<i32>();
+                            let l14 = *base
+                                .add(12 + 5 * ::core::mem::size_of::<*const u8>())
+                                .cast::<f32>();
+                            Fuel {
+                                item: super::super::super::mod_client::items::stack::ItemStack {
+                                    id: _rt::string_lift(bytes6),
+                                    count: l7 as u32,
+                                    components: <_ as From<
+                                        _rt::Vec<_>,
+                                    >>::from(_rt::Vec::from_raw_parts(l8.cast(), len10, len10)),
+                                },
+                                burn_ticks: l11 as u32,
+                                speed: l12,
+                                fast_burn_ticks: l13 as u32,
+                                fast_speed: l14,
+                            }
+                        };
+                        result15.push(e15);
+                    }
+                    _rt::cabi_dealloc(
+                        base15,
+                        len15 * (16 + 5 * ::core::mem::size_of::<*const u8>()),
+                        ::core::mem::size_of::<*const u8>(),
+                    );
+                    let result16 = result15;
+                    result16
+                }
+            }
+            #[allow(unused_unsafe, clippy::all)]
+            /// Every compostable, by chance.
+            #[allow(async_fn_in_trait)]
+            pub fn compostables() -> _rt::Vec<Compostable> {
+                unsafe {
+                    #[cfg_attr(target_pointer_width = "64", repr(align(8)))]
+                    #[cfg_attr(target_pointer_width = "32", repr(align(4)))]
+                    struct RetArea(
+                        [::core::mem::MaybeUninit<
+                            u8,
+                        >; 2 * ::core::mem::size_of::<*const u8>()],
+                    );
+                    let mut ret_area = RetArea(
+                        [::core::mem::MaybeUninit::uninit(); 2
+                            * ::core::mem::size_of::<*const u8>()],
+                    );
+                    let ptr0 = ret_area.0.as_mut_ptr().cast::<u8>();
+                    #[cfg(target_arch = "wasm32")]
+                    #[link(wasm_import_module = "mod-client:recipes/item-uses@0.2.0")]
+                    unsafe extern "C" {
+                        #[link_name = "compostables"]
+                        fn wit_import1(_: *mut u8);
+                    }
+                    #[cfg(not(target_arch = "wasm32"))]
+                    unsafe extern "C" fn wit_import1(_: *mut u8) {
+                        unreachable!()
+                    }
+                    wit_import1(ptr0);
+                    let l2 = *ptr0.add(0).cast::<*mut u8>();
+                    let l3 = *ptr0
+                        .add(::core::mem::size_of::<*const u8>())
+                        .cast::<usize>();
+                    let base12 = l2;
+                    let len12 = l3;
+                    let mut result12 = _rt::Vec::with_capacity(len12);
+                    for i in 0..len12 {
+                        let base = base12
+                            .add(i * (6 * ::core::mem::size_of::<*const u8>()));
+                        let e12 = {
+                            let l4 = *base.add(0).cast::<*mut u8>();
+                            let l5 = *base
+                                .add(::core::mem::size_of::<*const u8>())
+                                .cast::<usize>();
+                            let len6 = l5;
+                            let bytes6 = _rt::Vec::from_raw_parts(l4.cast(), len6, len6);
+                            let l7 = *base
+                                .add(2 * ::core::mem::size_of::<*const u8>())
+                                .cast::<i32>();
+                            let l8 = *base
+                                .add(3 * ::core::mem::size_of::<*const u8>())
+                                .cast::<*mut u8>();
+                            let l9 = *base
+                                .add(4 * ::core::mem::size_of::<*const u8>())
+                                .cast::<usize>();
+                            let len10 = l9;
+                            let l11 = *base
+                                .add(5 * ::core::mem::size_of::<*const u8>())
+                                .cast::<f32>();
+                            Compostable {
+                                item: super::super::super::mod_client::items::stack::ItemStack {
+                                    id: _rt::string_lift(bytes6),
+                                    count: l7 as u32,
+                                    components: <_ as From<
+                                        _rt::Vec<_>,
+                                    >>::from(_rt::Vec::from_raw_parts(l8.cast(), len10, len10)),
+                                },
+                                chance: l11,
+                            }
+                        };
+                        result12.push(e12);
+                    }
+                    _rt::cabi_dealloc(
+                        base12,
+                        len12 * (6 * ::core::mem::size_of::<*const u8>()),
+                        ::core::mem::size_of::<*const u8>(),
+                    );
+                    let result13 = result12;
+                    result13
+                }
+            }
+            #[allow(unused_unsafe, clippy::all)]
+            /// Repairs with a second item and with materials, and enchanted books
+            /// on items, as JEI's anvil category lists them. Costs and results are
+            /// survival's: a use costing 40 levels or more is left out.
+            #[allow(async_fn_in_trait)]
+            pub fn anvil() -> _rt::Vec<StationUse> {
+                unsafe {
+                    #[cfg_attr(target_pointer_width = "64", repr(align(8)))]
+                    #[cfg_attr(target_pointer_width = "32", repr(align(4)))]
+                    struct RetArea(
+                        [::core::mem::MaybeUninit<
+                            u8,
+                        >; 2 * ::core::mem::size_of::<*const u8>()],
+                    );
+                    let mut ret_area = RetArea(
+                        [::core::mem::MaybeUninit::uninit(); 2
+                            * ::core::mem::size_of::<*const u8>()],
+                    );
+                    let ptr0 = ret_area.0.as_mut_ptr().cast::<u8>();
+                    #[cfg(target_arch = "wasm32")]
+                    #[link(wasm_import_module = "mod-client:recipes/item-uses@0.2.0")]
+                    unsafe extern "C" {
+                        #[link_name = "anvil"]
+                        fn wit_import1(_: *mut u8);
+                    }
+                    #[cfg(not(target_arch = "wasm32"))]
+                    unsafe extern "C" fn wit_import1(_: *mut u8) {
+                        unreachable!()
+                    }
+                    wit_import1(ptr0);
+                    let l2 = *ptr0.add(0).cast::<*mut u8>();
+                    let l3 = *ptr0
+                        .add(::core::mem::size_of::<*const u8>())
+                        .cast::<usize>();
+                    let base40 = l2;
+                    let len40 = l3;
+                    let mut result40 = _rt::Vec::with_capacity(len40);
+                    for i in 0..len40 {
+                        let base = base40
+                            .add(i * (10 * ::core::mem::size_of::<*const u8>()));
+                        let e40 = {
+                            let l4 = *base.add(0).cast::<*mut u8>();
+                            let l5 = *base
+                                .add(::core::mem::size_of::<*const u8>())
+                                .cast::<usize>();
+                            let len6 = l5;
+                            let bytes6 = _rt::Vec::from_raw_parts(l4.cast(), len6, len6);
+                            let l7 = *base
+                                .add(2 * ::core::mem::size_of::<*const u8>())
+                                .cast::<*mut u8>();
+                            let l8 = *base
+                                .add(3 * ::core::mem::size_of::<*const u8>())
+                                .cast::<usize>();
+                            let base16 = l7;
+                            let len16 = l8;
+                            let mut result16 = _rt::Vec::with_capacity(len16);
+                            for i in 0..len16 {
+                                let base = base16
+                                    .add(i * (5 * ::core::mem::size_of::<*const u8>()));
+                                let e16 = {
+                                    let l9 = *base.add(0).cast::<*mut u8>();
+                                    let l10 = *base
+                                        .add(::core::mem::size_of::<*const u8>())
+                                        .cast::<usize>();
+                                    let len11 = l10;
+                                    let bytes11 = _rt::Vec::from_raw_parts(
+                                        l9.cast(),
+                                        len11,
+                                        len11,
+                                    );
+                                    let l12 = *base
+                                        .add(2 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<i32>();
+                                    let l13 = *base
+                                        .add(3 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<*mut u8>();
+                                    let l14 = *base
+                                        .add(4 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<usize>();
+                                    let len15 = l14;
+                                    super::super::super::mod_client::items::stack::ItemStack {
+                                        id: _rt::string_lift(bytes11),
+                                        count: l12 as u32,
+                                        components: <_ as From<
+                                            _rt::Vec<_>,
+                                        >>::from(_rt::Vec::from_raw_parts(l13.cast(), len15, len15)),
+                                    }
+                                };
+                                result16.push(e16);
+                            }
+                            _rt::cabi_dealloc(
+                                base16,
+                                len16 * (5 * ::core::mem::size_of::<*const u8>()),
+                                ::core::mem::size_of::<*const u8>(),
+                            );
+                            let l17 = *base
+                                .add(4 * ::core::mem::size_of::<*const u8>())
+                                .cast::<*mut u8>();
+                            let l18 = *base
+                                .add(5 * ::core::mem::size_of::<*const u8>())
+                                .cast::<usize>();
+                            let base26 = l17;
+                            let len26 = l18;
+                            let mut result26 = _rt::Vec::with_capacity(len26);
+                            for i in 0..len26 {
+                                let base = base26
+                                    .add(i * (5 * ::core::mem::size_of::<*const u8>()));
+                                let e26 = {
+                                    let l19 = *base.add(0).cast::<*mut u8>();
+                                    let l20 = *base
+                                        .add(::core::mem::size_of::<*const u8>())
+                                        .cast::<usize>();
+                                    let len21 = l20;
+                                    let bytes21 = _rt::Vec::from_raw_parts(
+                                        l19.cast(),
+                                        len21,
+                                        len21,
+                                    );
+                                    let l22 = *base
+                                        .add(2 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<i32>();
+                                    let l23 = *base
+                                        .add(3 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<*mut u8>();
+                                    let l24 = *base
+                                        .add(4 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<usize>();
+                                    let len25 = l24;
+                                    super::super::super::mod_client::items::stack::ItemStack {
+                                        id: _rt::string_lift(bytes21),
+                                        count: l22 as u32,
+                                        components: <_ as From<
+                                            _rt::Vec<_>,
+                                        >>::from(_rt::Vec::from_raw_parts(l23.cast(), len25, len25)),
+                                    }
+                                };
+                                result26.push(e26);
+                            }
+                            _rt::cabi_dealloc(
+                                base26,
+                                len26 * (5 * ::core::mem::size_of::<*const u8>()),
+                                ::core::mem::size_of::<*const u8>(),
+                            );
+                            let l27 = *base
+                                .add(6 * ::core::mem::size_of::<*const u8>())
+                                .cast::<*mut u8>();
+                            let l28 = *base
+                                .add(7 * ::core::mem::size_of::<*const u8>())
+                                .cast::<usize>();
+                            let base36 = l27;
+                            let len36 = l28;
+                            let mut result36 = _rt::Vec::with_capacity(len36);
+                            for i in 0..len36 {
+                                let base = base36
+                                    .add(i * (5 * ::core::mem::size_of::<*const u8>()));
+                                let e36 = {
+                                    let l29 = *base.add(0).cast::<*mut u8>();
+                                    let l30 = *base
+                                        .add(::core::mem::size_of::<*const u8>())
+                                        .cast::<usize>();
+                                    let len31 = l30;
+                                    let bytes31 = _rt::Vec::from_raw_parts(
+                                        l29.cast(),
+                                        len31,
+                                        len31,
+                                    );
+                                    let l32 = *base
+                                        .add(2 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<i32>();
+                                    let l33 = *base
+                                        .add(3 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<*mut u8>();
+                                    let l34 = *base
+                                        .add(4 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<usize>();
+                                    let len35 = l34;
+                                    super::super::super::mod_client::items::stack::ItemStack {
+                                        id: _rt::string_lift(bytes31),
+                                        count: l32 as u32,
+                                        components: <_ as From<
+                                            _rt::Vec<_>,
+                                        >>::from(_rt::Vec::from_raw_parts(l33.cast(), len35, len35)),
+                                    }
+                                };
+                                result36.push(e36);
+                            }
+                            _rt::cabi_dealloc(
+                                base36,
+                                len36 * (5 * ::core::mem::size_of::<*const u8>()),
+                                ::core::mem::size_of::<*const u8>(),
+                            );
+                            let l37 = *base
+                                .add(8 * ::core::mem::size_of::<*const u8>())
+                                .cast::<*mut u8>();
+                            let l38 = *base
+                                .add(9 * ::core::mem::size_of::<*const u8>())
+                                .cast::<usize>();
+                            let len39 = l38;
+                            StationUse {
+                                id: _rt::string_lift(bytes6),
+                                left: result16,
+                                right: result26,
+                                outputs: result36,
+                                costs: <_ as From<
+                                    _rt::Vec<_>,
+                                >>::from(_rt::Vec::from_raw_parts(l37.cast(), len39, len39)),
+                            }
+                        };
+                        result40.push(e40);
+                    }
+                    _rt::cabi_dealloc(
+                        base40,
+                        len40 * (10 * ::core::mem::size_of::<*const u8>()),
+                        ::core::mem::size_of::<*const u8>(),
+                    );
+                    let result41 = result40;
+                    result41
+                }
+            }
+            #[allow(unused_unsafe, clippy::all)]
+            /// Repairs with a second item and taking enchantments off, as JEI's
+            /// grindstone category lists them.
+            #[allow(async_fn_in_trait)]
+            pub fn grindstone() -> _rt::Vec<StationUse> {
+                unsafe {
+                    #[cfg_attr(target_pointer_width = "64", repr(align(8)))]
+                    #[cfg_attr(target_pointer_width = "32", repr(align(4)))]
+                    struct RetArea(
+                        [::core::mem::MaybeUninit<
+                            u8,
+                        >; 2 * ::core::mem::size_of::<*const u8>()],
+                    );
+                    let mut ret_area = RetArea(
+                        [::core::mem::MaybeUninit::uninit(); 2
+                            * ::core::mem::size_of::<*const u8>()],
+                    );
+                    let ptr0 = ret_area.0.as_mut_ptr().cast::<u8>();
+                    #[cfg(target_arch = "wasm32")]
+                    #[link(wasm_import_module = "mod-client:recipes/item-uses@0.2.0")]
+                    unsafe extern "C" {
+                        #[link_name = "grindstone"]
+                        fn wit_import1(_: *mut u8);
+                    }
+                    #[cfg(not(target_arch = "wasm32"))]
+                    unsafe extern "C" fn wit_import1(_: *mut u8) {
+                        unreachable!()
+                    }
+                    wit_import1(ptr0);
+                    let l2 = *ptr0.add(0).cast::<*mut u8>();
+                    let l3 = *ptr0
+                        .add(::core::mem::size_of::<*const u8>())
+                        .cast::<usize>();
+                    let base40 = l2;
+                    let len40 = l3;
+                    let mut result40 = _rt::Vec::with_capacity(len40);
+                    for i in 0..len40 {
+                        let base = base40
+                            .add(i * (10 * ::core::mem::size_of::<*const u8>()));
+                        let e40 = {
+                            let l4 = *base.add(0).cast::<*mut u8>();
+                            let l5 = *base
+                                .add(::core::mem::size_of::<*const u8>())
+                                .cast::<usize>();
+                            let len6 = l5;
+                            let bytes6 = _rt::Vec::from_raw_parts(l4.cast(), len6, len6);
+                            let l7 = *base
+                                .add(2 * ::core::mem::size_of::<*const u8>())
+                                .cast::<*mut u8>();
+                            let l8 = *base
+                                .add(3 * ::core::mem::size_of::<*const u8>())
+                                .cast::<usize>();
+                            let base16 = l7;
+                            let len16 = l8;
+                            let mut result16 = _rt::Vec::with_capacity(len16);
+                            for i in 0..len16 {
+                                let base = base16
+                                    .add(i * (5 * ::core::mem::size_of::<*const u8>()));
+                                let e16 = {
+                                    let l9 = *base.add(0).cast::<*mut u8>();
+                                    let l10 = *base
+                                        .add(::core::mem::size_of::<*const u8>())
+                                        .cast::<usize>();
+                                    let len11 = l10;
+                                    let bytes11 = _rt::Vec::from_raw_parts(
+                                        l9.cast(),
+                                        len11,
+                                        len11,
+                                    );
+                                    let l12 = *base
+                                        .add(2 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<i32>();
+                                    let l13 = *base
+                                        .add(3 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<*mut u8>();
+                                    let l14 = *base
+                                        .add(4 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<usize>();
+                                    let len15 = l14;
+                                    super::super::super::mod_client::items::stack::ItemStack {
+                                        id: _rt::string_lift(bytes11),
+                                        count: l12 as u32,
+                                        components: <_ as From<
+                                            _rt::Vec<_>,
+                                        >>::from(_rt::Vec::from_raw_parts(l13.cast(), len15, len15)),
+                                    }
+                                };
+                                result16.push(e16);
+                            }
+                            _rt::cabi_dealloc(
+                                base16,
+                                len16 * (5 * ::core::mem::size_of::<*const u8>()),
+                                ::core::mem::size_of::<*const u8>(),
+                            );
+                            let l17 = *base
+                                .add(4 * ::core::mem::size_of::<*const u8>())
+                                .cast::<*mut u8>();
+                            let l18 = *base
+                                .add(5 * ::core::mem::size_of::<*const u8>())
+                                .cast::<usize>();
+                            let base26 = l17;
+                            let len26 = l18;
+                            let mut result26 = _rt::Vec::with_capacity(len26);
+                            for i in 0..len26 {
+                                let base = base26
+                                    .add(i * (5 * ::core::mem::size_of::<*const u8>()));
+                                let e26 = {
+                                    let l19 = *base.add(0).cast::<*mut u8>();
+                                    let l20 = *base
+                                        .add(::core::mem::size_of::<*const u8>())
+                                        .cast::<usize>();
+                                    let len21 = l20;
+                                    let bytes21 = _rt::Vec::from_raw_parts(
+                                        l19.cast(),
+                                        len21,
+                                        len21,
+                                    );
+                                    let l22 = *base
+                                        .add(2 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<i32>();
+                                    let l23 = *base
+                                        .add(3 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<*mut u8>();
+                                    let l24 = *base
+                                        .add(4 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<usize>();
+                                    let len25 = l24;
+                                    super::super::super::mod_client::items::stack::ItemStack {
+                                        id: _rt::string_lift(bytes21),
+                                        count: l22 as u32,
+                                        components: <_ as From<
+                                            _rt::Vec<_>,
+                                        >>::from(_rt::Vec::from_raw_parts(l23.cast(), len25, len25)),
+                                    }
+                                };
+                                result26.push(e26);
+                            }
+                            _rt::cabi_dealloc(
+                                base26,
+                                len26 * (5 * ::core::mem::size_of::<*const u8>()),
+                                ::core::mem::size_of::<*const u8>(),
+                            );
+                            let l27 = *base
+                                .add(6 * ::core::mem::size_of::<*const u8>())
+                                .cast::<*mut u8>();
+                            let l28 = *base
+                                .add(7 * ::core::mem::size_of::<*const u8>())
+                                .cast::<usize>();
+                            let base36 = l27;
+                            let len36 = l28;
+                            let mut result36 = _rt::Vec::with_capacity(len36);
+                            for i in 0..len36 {
+                                let base = base36
+                                    .add(i * (5 * ::core::mem::size_of::<*const u8>()));
+                                let e36 = {
+                                    let l29 = *base.add(0).cast::<*mut u8>();
+                                    let l30 = *base
+                                        .add(::core::mem::size_of::<*const u8>())
+                                        .cast::<usize>();
+                                    let len31 = l30;
+                                    let bytes31 = _rt::Vec::from_raw_parts(
+                                        l29.cast(),
+                                        len31,
+                                        len31,
+                                    );
+                                    let l32 = *base
+                                        .add(2 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<i32>();
+                                    let l33 = *base
+                                        .add(3 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<*mut u8>();
+                                    let l34 = *base
+                                        .add(4 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<usize>();
+                                    let len35 = l34;
+                                    super::super::super::mod_client::items::stack::ItemStack {
+                                        id: _rt::string_lift(bytes31),
+                                        count: l32 as u32,
+                                        components: <_ as From<
+                                            _rt::Vec<_>,
+                                        >>::from(_rt::Vec::from_raw_parts(l33.cast(), len35, len35)),
+                                    }
+                                };
+                                result36.push(e36);
+                            }
+                            _rt::cabi_dealloc(
+                                base36,
+                                len36 * (5 * ::core::mem::size_of::<*const u8>()),
+                                ::core::mem::size_of::<*const u8>(),
+                            );
+                            let l37 = *base
+                                .add(8 * ::core::mem::size_of::<*const u8>())
+                                .cast::<*mut u8>();
+                            let l38 = *base
+                                .add(9 * ::core::mem::size_of::<*const u8>())
+                                .cast::<usize>();
+                            let len39 = l38;
+                            StationUse {
+                                id: _rt::string_lift(bytes6),
+                                left: result16,
+                                right: result26,
+                                outputs: result36,
+                                costs: <_ as From<
+                                    _rt::Vec<_>,
+                                >>::from(_rt::Vec::from_raw_parts(l37.cast(), len39, len39)),
+                            }
+                        };
+                        result40.push(e40);
+                    }
+                    _rt::cabi_dealloc(
+                        base40,
+                        len40 * (10 * ::core::mem::size_of::<*const u8>()),
+                        ::core::mem::size_of::<*const u8>(),
+                    );
+                    let result41 = result40;
+                    result41
                 }
             }
         }
@@ -4574,18 +5780,18 @@ pub mod exports {
                         wit_bindgen::rt::async_support::start_task(async move {
                             let _task_cancel = wit_bindgen::rt::async_support::TaskCancelOnDrop::new();
                             {
-                                let base70 = arg0;
-                                let len70 = arg1;
-                                let mut result70 = _rt::Vec::with_capacity(len70);
-                                for i in 0..len70 {
-                                    let base = base70
-                                        .add(i * (64 + 6 * ::core::mem::size_of::<*const u8>()));
-                                    let e70 = {
+                                let base72 = arg0;
+                                let len72 = arg1;
+                                let mut result72 = _rt::Vec::with_capacity(len72);
+                                for i in 0..len72 {
+                                    let base = base72
+                                        .add(i * (72 + 5 * ::core::mem::size_of::<*const u8>()));
+                                    let e72 = {
                                         let l0 = i32::from(*base.add(0).cast::<u8>());
-                                        use super::super::super::super::mod_client::module::events::Event as V69;
-                                        let v69 = match l0 {
+                                        use super::super::super::super::mod_client::module::events::Event as V71;
+                                        let v71 = match l0 {
                                             0 => {
-                                                let e69 = {
+                                                let e71 = {
                                                     let l1 = *base
                                                         .add(::core::mem::size_of::<*const u8>())
                                                         .cast::<*mut u8>();
@@ -4636,7 +5842,7 @@ pub mod exports {
                                                         .cast::<f32>();
                                                     let l15 = *base
                                                         .add(32 + 5 * ::core::mem::size_of::<*const u8>())
-                                                        .cast::<f32>();
+                                                        .cast::<i32>();
                                                     let l16 = *base
                                                         .add(36 + 5 * ::core::mem::size_of::<*const u8>())
                                                         .cast::<f32>();
@@ -4658,9 +5864,12 @@ pub mod exports {
                                                     let l22 = *base
                                                         .add(60 + 5 * ::core::mem::size_of::<*const u8>())
                                                         .cast::<f32>();
-                                                    let l23 = i32::from(
+                                                    let l23 = *base
+                                                        .add(64 + 5 * ::core::mem::size_of::<*const u8>())
+                                                        .cast::<f32>();
+                                                    let l24 = i32::from(
                                                         *base
-                                                            .add(64 + 5 * ::core::mem::size_of::<*const u8>())
+                                                            .add(68 + 5 * ::core::mem::size_of::<*const u8>())
                                                             .cast::<u8>(),
                                                     );
                                                     super::super::super::super::mod_client::gui::menu::MenuInfo {
@@ -4678,93 +5887,94 @@ pub mod exports {
                                                             width: l13,
                                                             height: l14,
                                                         },
+                                                        gui_scale: l15 as u32,
                                                         left: super::super::super::super::mod_client::gui::types::Rect {
-                                                            x: l15,
-                                                            y: l16,
-                                                            width: l17,
-                                                            height: l18,
+                                                            x: l16,
+                                                            y: l17,
+                                                            width: l18,
+                                                            height: l19,
                                                         },
                                                         right: super::super::super::super::mod_client::gui::types::Rect {
-                                                            x: l19,
-                                                            y: l20,
-                                                            width: l21,
-                                                            height: l22,
+                                                            x: l20,
+                                                            y: l21,
+                                                            width: l22,
+                                                            height: l23,
                                                         },
-                                                        typing: _rt::bool_lift(l23 as u8),
+                                                        typing: _rt::bool_lift(l24 as u8),
                                                     }
                                                 };
-                                                V69::Menu(e69)
+                                                V71::Menu(e71)
                                             }
-                                            1 => V69::MenuClosed,
+                                            1 => V71::MenuClosed,
                                             2 => {
-                                                let e69 = {
-                                                    let l24 = *base
+                                                let e71 = {
+                                                    let l25 = *base
                                                         .add(::core::mem::size_of::<*const u8>())
                                                         .cast::<i32>();
-                                                    let l25 = *base
+                                                    let l26 = *base
                                                         .add(4 + 1 * ::core::mem::size_of::<*const u8>())
                                                         .cast::<f32>();
-                                                    let l26 = *base
+                                                    let l27 = *base
                                                         .add(8 + 1 * ::core::mem::size_of::<*const u8>())
                                                         .cast::<f32>();
-                                                    let l27 = i32::from(
+                                                    let l28 = i32::from(
                                                         *base
                                                             .add(12 + 1 * ::core::mem::size_of::<*const u8>())
                                                             .cast::<u8>(),
                                                     );
-                                                    let l28 = i32::from(
+                                                    let l29 = i32::from(
                                                         *base
                                                             .add(13 + 1 * ::core::mem::size_of::<*const u8>())
                                                             .cast::<u8>(),
                                                     );
-                                                    let l29 = i32::from(
+                                                    let l30 = i32::from(
                                                         *base
                                                             .add(16 + 1 * ::core::mem::size_of::<*const u8>())
                                                             .cast::<u8>(),
                                                     );
                                                     super::super::super::super::mod_client::module::events::Click {
-                                                        region: l24 as u32,
-                                                        x: l25,
-                                                        y: l26,
+                                                        region: l25 as u32,
+                                                        x: l26,
+                                                        y: l27,
                                                         button: super::super::super::super::mod_client::module::events::MouseButton::_lift(
-                                                            l27 as u8,
+                                                            l28 as u8,
                                                         ),
                                                         modifiers: super::super::super::super::mod_client::module::events::Modifiers::empty()
                                                             | super::super::super::super::mod_client::module::events::Modifiers::from_bits_retain(
-                                                                ((l28 as u8) << 0) as _,
+                                                                ((l29 as u8) << 0) as _,
                                                             ),
-                                                        hovered: match l29 {
+                                                        hovered: match l30 {
                                                             0 => None,
                                                             1 => {
                                                                 let e = {
-                                                                    let l30 = *base
+                                                                    let l31 = *base
                                                                         .add(16 + 2 * ::core::mem::size_of::<*const u8>())
                                                                         .cast::<*mut u8>();
-                                                                    let l31 = *base
+                                                                    let l32 = *base
                                                                         .add(16 + 3 * ::core::mem::size_of::<*const u8>())
                                                                         .cast::<usize>();
-                                                                    let len32 = l31;
-                                                                    let bytes32 = _rt::Vec::from_raw_parts(
-                                                                        l30.cast(),
-                                                                        len32,
-                                                                        len32,
+                                                                    let len33 = l32;
+                                                                    let bytes33 = _rt::Vec::from_raw_parts(
+                                                                        l31.cast(),
+                                                                        len33,
+                                                                        len33,
                                                                     );
-                                                                    let l33 = *base
+                                                                    let l34 = *base
                                                                         .add(16 + 4 * ::core::mem::size_of::<*const u8>())
                                                                         .cast::<i32>();
-                                                                    let l34 = *base
+                                                                    let l35 = *base
                                                                         .add(16 + 5 * ::core::mem::size_of::<*const u8>())
                                                                         .cast::<*mut u8>();
-                                                                    let l35 = *base
+                                                                    let l36 = *base
                                                                         .add(16 + 6 * ::core::mem::size_of::<*const u8>())
                                                                         .cast::<usize>();
-                                                                    let len36 = l35;
+                                                                    let len37 = l36;
                                                                     super::super::super::super::mod_client::items::stack::ItemStack {
-                                                                        id: _rt::string_lift(bytes32),
-                                                                        count: l33 as u32,
+                                                                        id: _rt::string_lift(bytes33),
+                                                                        count: l34 as u32,
                                                                         components: <_ as From<
                                                                             _rt::Vec<_>,
-                                                                        >>::from(_rt::Vec::from_raw_parts(l34.cast(), len36, len36)),
+                                                                        >>::from(_rt::Vec::from_raw_parts(l35.cast(), len37, len37)),
                                                                     }
                                                                 };
                                                                 Some(e)
@@ -4773,132 +5983,141 @@ pub mod exports {
                                                         },
                                                     }
                                                 };
-                                                V69::Click(e69)
+                                                V71::Click(e71)
                                             }
                                             3 => {
-                                                let e69 = {
-                                                    let l37 = i32::from(
+                                                let e71 = {
+                                                    let l38 = i32::from(
                                                         *base.add(::core::mem::size_of::<*const u8>()).cast::<u8>(),
                                                     );
-                                                    let l39 = *base
+                                                    let l40 = *base
                                                         .add(8 + 1 * ::core::mem::size_of::<*const u8>())
                                                         .cast::<f32>();
-                                                    let l40 = *base
+                                                    let l41 = *base
                                                         .add(12 + 1 * ::core::mem::size_of::<*const u8>())
                                                         .cast::<f32>();
-                                                    let l41 = i32::from(
+                                                    let l42 = i32::from(
                                                         *base
                                                             .add(16 + 1 * ::core::mem::size_of::<*const u8>())
                                                             .cast::<u8>(),
                                                     );
                                                     super::super::super::super::mod_client::module::events::Release {
-                                                        region: match l37 {
+                                                        region: match l38 {
                                                             0 => None,
                                                             1 => {
                                                                 let e = {
-                                                                    let l38 = *base
+                                                                    let l39 = *base
                                                                         .add(4 + 1 * ::core::mem::size_of::<*const u8>())
                                                                         .cast::<i32>();
-                                                                    l38 as u32
+                                                                    l39 as u32
                                                                 };
                                                                 Some(e)
                                                             }
                                                             _ => _rt::invalid_enum_discriminant(),
                                                         },
-                                                        x: l39,
-                                                        y: l40,
+                                                        x: l40,
+                                                        y: l41,
                                                         button: super::super::super::super::mod_client::module::events::MouseButton::_lift(
-                                                            l41 as u8,
+                                                            l42 as u8,
                                                         ),
                                                     }
                                                 };
-                                                V69::Release(e69)
+                                                V71::Release(e71)
                                             }
                                             4 => {
-                                                let e69 = {
-                                                    let l42 = *base
+                                                let e71 = {
+                                                    let l43 = *base
                                                         .add(::core::mem::size_of::<*const u8>())
                                                         .cast::<i32>();
-                                                    let l43 = *base
+                                                    let l44 = *base
                                                         .add(4 + 1 * ::core::mem::size_of::<*const u8>())
                                                         .cast::<f32>();
-                                                    let l44 = *base
+                                                    let l45 = *base
                                                         .add(8 + 1 * ::core::mem::size_of::<*const u8>())
                                                         .cast::<f32>();
-                                                    let l45 = *base
+                                                    let l46 = *base
                                                         .add(12 + 1 * ::core::mem::size_of::<*const u8>())
                                                         .cast::<f32>();
+                                                    let l47 = i32::from(
+                                                        *base
+                                                            .add(16 + 1 * ::core::mem::size_of::<*const u8>())
+                                                            .cast::<u8>(),
+                                                    );
                                                     super::super::super::super::mod_client::module::events::Scroll {
-                                                        region: l42 as u32,
-                                                        x: l43,
-                                                        y: l44,
-                                                        lines: l45,
+                                                        region: l43 as u32,
+                                                        x: l44,
+                                                        y: l45,
+                                                        lines: l46,
+                                                        modifiers: super::super::super::super::mod_client::module::events::Modifiers::empty()
+                                                            | super::super::super::super::mod_client::module::events::Modifiers::from_bits_retain(
+                                                                ((l47 as u8) << 0) as _,
+                                                            ),
                                                     }
                                                 };
-                                                V69::Scroll(e69)
+                                                V71::Scroll(e71)
                                             }
                                             5 => {
-                                                let e69 = {
-                                                    let l46 = *base
+                                                let e71 = {
+                                                    let l48 = *base
                                                         .add(::core::mem::size_of::<*const u8>())
                                                         .cast::<*mut u8>();
-                                                    let l47 = *base
+                                                    let l49 = *base
                                                         .add(2 * ::core::mem::size_of::<*const u8>())
                                                         .cast::<usize>();
-                                                    let len48 = l47;
-                                                    let bytes48 = _rt::Vec::from_raw_parts(
-                                                        l46.cast(),
-                                                        len48,
-                                                        len48,
+                                                    let len50 = l49;
+                                                    let bytes50 = _rt::Vec::from_raw_parts(
+                                                        l48.cast(),
+                                                        len50,
+                                                        len50,
                                                     );
-                                                    let l49 = i32::from(
+                                                    let l51 = i32::from(
                                                         *base
                                                             .add(3 * ::core::mem::size_of::<*const u8>())
                                                             .cast::<u8>(),
                                                     );
-                                                    let l50 = i32::from(
+                                                    let l52 = i32::from(
                                                         *base
                                                             .add(4 * ::core::mem::size_of::<*const u8>())
                                                             .cast::<u8>(),
                                                     );
                                                     super::super::super::super::mod_client::module::events::Key {
-                                                        key: _rt::string_lift(bytes48),
+                                                        key: _rt::string_lift(bytes50),
                                                         modifiers: super::super::super::super::mod_client::module::events::Modifiers::empty()
                                                             | super::super::super::super::mod_client::module::events::Modifiers::from_bits_retain(
-                                                                ((l49 as u8) << 0) as _,
+                                                                ((l51 as u8) << 0) as _,
                                                             ),
-                                                        hovered: match l50 {
+                                                        hovered: match l52 {
                                                             0 => None,
                                                             1 => {
                                                                 let e = {
-                                                                    let l51 = *base
+                                                                    let l53 = *base
                                                                         .add(5 * ::core::mem::size_of::<*const u8>())
                                                                         .cast::<*mut u8>();
-                                                                    let l52 = *base
+                                                                    let l54 = *base
                                                                         .add(6 * ::core::mem::size_of::<*const u8>())
                                                                         .cast::<usize>();
-                                                                    let len53 = l52;
-                                                                    let bytes53 = _rt::Vec::from_raw_parts(
-                                                                        l51.cast(),
-                                                                        len53,
-                                                                        len53,
+                                                                    let len55 = l54;
+                                                                    let bytes55 = _rt::Vec::from_raw_parts(
+                                                                        l53.cast(),
+                                                                        len55,
+                                                                        len55,
                                                                     );
-                                                                    let l54 = *base
+                                                                    let l56 = *base
                                                                         .add(7 * ::core::mem::size_of::<*const u8>())
                                                                         .cast::<i32>();
-                                                                    let l55 = *base
+                                                                    let l57 = *base
                                                                         .add(8 * ::core::mem::size_of::<*const u8>())
                                                                         .cast::<*mut u8>();
-                                                                    let l56 = *base
+                                                                    let l58 = *base
                                                                         .add(9 * ::core::mem::size_of::<*const u8>())
                                                                         .cast::<usize>();
-                                                                    let len57 = l56;
+                                                                    let len59 = l58;
                                                                     super::super::super::super::mod_client::items::stack::ItemStack {
-                                                                        id: _rt::string_lift(bytes53),
-                                                                        count: l54 as u32,
+                                                                        id: _rt::string_lift(bytes55),
+                                                                        count: l56 as u32,
                                                                         components: <_ as From<
                                                                             _rt::Vec<_>,
-                                                                        >>::from(_rt::Vec::from_raw_parts(l55.cast(), len57, len57)),
+                                                                        >>::from(_rt::Vec::from_raw_parts(l57.cast(), len59, len59)),
                                                                     }
                                                                 };
                                                                 Some(e)
@@ -4907,99 +6126,99 @@ pub mod exports {
                                                         },
                                                     }
                                                 };
-                                                V69::Key(e69)
+                                                V71::Key(e71)
                                             }
-                                            6 => V69::Escape,
+                                            6 => V71::Escape,
                                             7 => {
-                                                let e69 = {
-                                                    let l58 = *base
+                                                let e71 = {
+                                                    let l60 = *base
                                                         .add(::core::mem::size_of::<*const u8>())
                                                         .cast::<i32>();
-                                                    let l59 = *base
+                                                    let l61 = *base
                                                         .add(2 * ::core::mem::size_of::<*const u8>())
                                                         .cast::<*mut u8>();
-                                                    let l60 = *base
+                                                    let l62 = *base
                                                         .add(3 * ::core::mem::size_of::<*const u8>())
                                                         .cast::<usize>();
-                                                    let len61 = l60;
-                                                    let bytes61 = _rt::Vec::from_raw_parts(
-                                                        l59.cast(),
-                                                        len61,
-                                                        len61,
+                                                    let len63 = l62;
+                                                    let bytes63 = _rt::Vec::from_raw_parts(
+                                                        l61.cast(),
+                                                        len63,
+                                                        len63,
                                                     );
                                                     super::super::super::super::mod_client::module::events::FieldChanged {
-                                                        field: l58 as u32,
-                                                        value: _rt::string_lift(bytes61),
+                                                        field: l60 as u32,
+                                                        value: _rt::string_lift(bytes63),
                                                     }
                                                 };
-                                                V69::FieldChanged(e69)
+                                                V71::FieldChanged(e71)
                                             }
                                             8 => {
-                                                let e69 = {
-                                                    let l62 = *base
+                                                let e71 = {
+                                                    let l64 = *base
                                                         .add(::core::mem::size_of::<*const u8>())
                                                         .cast::<i32>();
-                                                    let l63 = *base
+                                                    let l65 = *base
                                                         .add(2 * ::core::mem::size_of::<*const u8>())
                                                         .cast::<*mut u8>();
-                                                    let l64 = *base
+                                                    let l66 = *base
                                                         .add(3 * ::core::mem::size_of::<*const u8>())
                                                         .cast::<usize>();
-                                                    let len65 = l64;
-                                                    let bytes65 = _rt::Vec::from_raw_parts(
-                                                        l63.cast(),
-                                                        len65,
-                                                        len65,
+                                                    let len67 = l66;
+                                                    let bytes67 = _rt::Vec::from_raw_parts(
+                                                        l65.cast(),
+                                                        len67,
+                                                        len67,
                                                     );
-                                                    let l66 = i32::from(
+                                                    let l68 = i32::from(
                                                         *base
                                                             .add(4 * ::core::mem::size_of::<*const u8>())
                                                             .cast::<u8>(),
                                                     );
                                                     super::super::super::super::mod_client::module::events::FieldKey {
-                                                        field: l62 as u32,
-                                                        key: _rt::string_lift(bytes65),
+                                                        field: l64 as u32,
+                                                        key: _rt::string_lift(bytes67),
                                                         modifiers: super::super::super::super::mod_client::module::events::Modifiers::empty()
                                                             | super::super::super::super::mod_client::module::events::Modifiers::from_bits_retain(
-                                                                ((l66 as u8) << 0) as _,
+                                                                ((l68 as u8) << 0) as _,
                                                             ),
                                                     }
                                                 };
-                                                V69::FieldKey(e69)
+                                                V71::FieldKey(e71)
                                             }
-                                            9 => V69::Tick,
+                                            9 => V71::Tick,
                                             10 => {
-                                                let e69 = {
-                                                    let l67 = *base
+                                                let e71 = {
+                                                    let l69 = *base
                                                         .add(::core::mem::size_of::<*const u8>())
                                                         .cast::<f32>();
-                                                    let l68 = *base
+                                                    let l70 = *base
                                                         .add(4 + 1 * ::core::mem::size_of::<*const u8>())
                                                         .cast::<f32>();
                                                     super::super::super::super::mod_client::gui::types::Size {
-                                                        width: l67,
-                                                        height: l68,
+                                                        width: l69,
+                                                        height: l70,
                                                     }
                                                 };
-                                                V69::Resized(e69)
+                                                V71::Resized(e71)
                                             }
-                                            11 => V69::Language,
-                                            12 => V69::Recipes,
+                                            11 => V71::Language,
+                                            12 => V71::Recipes,
                                             n => {
                                                 debug_assert_eq!(n, 13, "invalid enum discriminant");
-                                                V69::Config
+                                                V71::Config
                                             }
                                         };
-                                        v69
+                                        v71
                                     };
-                                    result70.push(e70);
+                                    result72.push(e72);
                                 }
                                 _rt::cabi_dealloc(
-                                    base70,
-                                    len70 * (64 + 6 * ::core::mem::size_of::<*const u8>()),
+                                    base72,
+                                    len72 * (72 + 5 * ::core::mem::size_of::<*const u8>()),
                                     ::core::mem::size_of::<*const u8>(),
                                 );
-                                T_::handle(result70).await
+                                T_::handle(result72).await
                             };
                             #[cfg(target_arch = "wasm32")]
                             #[link(
@@ -5007,14 +6226,14 @@ pub mod exports {
                             )]
                             unsafe extern "C" {
                                 #[link_name = "[task-return]handle"]
-                                fn wit_import71();
+                                fn wit_import73();
                             }
                             #[cfg(not(target_arch = "wasm32"))]
-                            unsafe extern "C" fn wit_import71() {
+                            unsafe extern "C" fn wit_import73() {
                                 unreachable!()
                             }
                             _task_cancel.forget();
-                            wit_import71();
+                            wit_import73();
                         })
                     }
                 }
@@ -5105,6 +6324,47 @@ mod _rt {
             unsafe { core::hint::unreachable_unchecked() }
         }
     }
+    pub fn as_i64<T: AsI64>(t: T) -> i64 {
+        t.as_i64()
+    }
+    pub trait AsI64 {
+        fn as_i64(self) -> i64;
+    }
+    impl<'a, T: Copy + AsI64> AsI64 for &'a T {
+        fn as_i64(self) -> i64 {
+            (*self).as_i64()
+        }
+    }
+    impl AsI64 for i64 {
+        #[inline]
+        fn as_i64(self) -> i64 {
+            self as i64
+        }
+    }
+    impl AsI64 for u64 {
+        #[inline]
+        fn as_i64(self) -> i64 {
+            self as i64
+        }
+    }
+    pub fn as_f64<T: AsF64>(t: T) -> f64 {
+        t.as_f64()
+    }
+    pub trait AsF64 {
+        fn as_f64(self) -> f64;
+    }
+    impl<'a, T: Copy + AsF64> AsF64 for &'a T {
+        fn as_f64(self) -> f64 {
+            (*self).as_f64()
+        }
+    }
+    impl AsF64 for f64 {
+        #[inline]
+        fn as_f64(self) -> f64 {
+            self as f64
+        }
+    }
+    pub use alloc_crate::alloc;
     pub fn as_i32<T: AsI32>(t: T) -> i32 {
         t.as_i32()
     }
@@ -5164,7 +6424,6 @@ mod _rt {
             self as i32
         }
     }
-    pub use alloc_crate::alloc;
     pub fn as_f32<T: AsF32>(t: T) -> f32 {
         t.as_f32()
     }
@@ -5219,115 +6478,127 @@ macro_rules! __export_module_impl {
         (link_section =
         "component-type:wit-bindgen:0.63.0:mod-client:module@0.2.0:module:imports and exports")]
         #[doc(hidden)] #[allow(clippy::octal_escapes)] pub static
-        __WIT_BINDGEN_COMPONENT_TYPE : [u8; 4603] = *
+        __WIT_BINDGEN_COMPONENT_TYPE : [u8; 5145] = *
         b"\
-\0asm\x0d\0\x01\0\0\x19\x16wit-component-encoding\x04\0\x07\xfe\"\x01A\x02\x01A+\
-\x01B\x08\x01ps\x01px\x01pu\x01q\x07\x07boolean\x01\x7f\0\x07integer\x01x\0\x05f\
-loat\x01u\0\x04text\x01s\0\x05texts\x01\0\0\x08integers\x01\x01\0\x06floats\x01\x02\
-\0\x04\0\x05value\x03\0\x03\x01k\x04\x01@\x01\x02ids\0\x05\x04\0\x03get\x01\x06\x03\
-\0\x1emod-client:config/config@0.2.0\x05\0\x01B\x05\x01r\x03\x05owners\x02ids\x04\
-jsons\x04\0\x09data-file\x03\0\0\x01p\x01\x01@\x01\x04kinds\0\x02\x04\0\x05files\
-\x01\x03\x03\0\x1amod-client:mods/data@0.2.0\x05\x01\x01B\x03\x01p}\x01r\x03\x02\
-ids\x05county\x0acomponents\0\x04\0\x0aitem-stack\x03\0\x01\x03\0\x1cmod-client:\
-items/stack@0.2.0\x05\x02\x02\x03\0\x02\x0aitem-stack\x01B\x0c\x02\x03\x02\x01\x03\
-\x04\0\x0aitem-stack\x03\0\0\x01ps\x01r\x0a\x05stack\x01\x04names\x07tooltip\x02\
-\x09namespaces\x04paths\x08mod-names\x09max-stacky\x04tags\x02\x04tabs\x02\x08cr\
-eative\x7f\x04\0\x05entry\x03\0\x03\x01@\0\0w\x04\0\x08revision\x01\x05\x01p\x04\
-\x01@\0\0\x06\x04\0\x07entries\x01\x07\x01@\x01\x05stack\x01\0s\x04\0\x0cdisplay\
--name\x01\x08\x03\0\x1emod-client:items/catalog@0.2.0\x05\x04\x01B\x05\x02\x03\x02\
-\x01\x03\x04\0\x0aitem-stack\x03\0\0\x01p\x01\x01@\x01\x06stacks\x02\x01\0\x04\0\
-\x04warm\x01\x03\x03\0\x1cmod-client:items/icons@0.2.0\x05\x05\x01B\x07\x01@\x01\
-\x04texts\0v\x04\0\x05width\x01\0\x01ps\x01@\x02\x03keys\x04args\x01\0s\x04\0\x09\
-translate\x01\x02\x01@\0\0s\x04\0\x08language\x01\x03\x03\0\x19mod-client:gui/te\
-xt@0.2.0\x05\x06\x01B\x10\x01r\x02\x04hints\x0amax-lengthy\x04\0\x0afield-spec\x03\
-\0\0\x01@\x01\x04spec\x01\0y\x04\0\x06create\x01\x02\x01@\x01\x05fieldy\x01\0\x04\
-\0\x06remove\x01\x03\x01@\x01\x05fieldy\0s\x04\0\x05value\x01\x04\x01@\x02\x05fi\
-eldy\x05values\x01\0\x04\0\x09set-value\x01\x05\x01@\x02\x05fieldy\x07focused\x7f\
-\x01\0\x04\0\x05focus\x01\x06\x01@\x02\x05fieldy\x05colory\x01\0\x04\0\x09set-co\
-lor\x01\x07\x01@\x02\x05fieldy\x04hints\x01\0\x04\0\x08set-hint\x01\x08\x03\0\x1f\
-mod-client:gui/text-field@0.2.0\x05\x07\x01B\x08\x01r\x04\x01xv\x01yv\x05widthv\x06\
-heightv\x04\0\x04rect\x03\0\0\x01r\x02\x05widthv\x06heightv\x04\0\x04size\x03\0\x02\
-\x01m\x03\x04left\x06center\x05right\x04\0\x05align\x03\0\x04\x01m\x04\x05right\x02\
-up\x04left\x04down\x04\0\x09direction\x03\0\x06\x03\0\x1amod-client:gui/types@0.\
-2.0\x05\x08\x02\x03\0\x07\x04rect\x02\x03\0\x07\x04size\x01B\x0e\x02\x03\x02\x01\
-\x09\x04\0\x04rect\x03\0\0\x02\x03\x02\x01\x0a\x04\0\x04size\x03\0\x02\x02\x03\x02\
-\x01\x03\x04\0\x0aitem-stack\x03\0\x04\x01r\x09\x04kinds\x05titles\x09containery\
-\x0aslot-county\x04rect\x01\x06screen\x03\x04left\x01\x05right\x01\x06typing\x7f\
+\0asm\x0d\0\x01\0\0\x19\x16wit-component-encoding\x04\0\x07\x9c'\x01A\x02\x01A/\x01\
+B\x0b\x01ps\x01px\x01pu\x01q\x07\x07boolean\x01\x7f\0\x07integer\x01x\0\x05float\
+\x01u\0\x04text\x01s\0\x05texts\x01\0\0\x08integers\x01\x01\0\x06floats\x01\x02\0\
+\x04\0\x05value\x03\0\x03\x01k\x04\x01@\x01\x02ids\0\x05\x04\0\x03get\x01\x06\x01\
+j\0\x01s\x01@\x02\x02ids\x05value\x04\0\x07\x04\0\x03set\x01\x08\x03\0\x1emod-cl\
+ient:config/config@0.2.0\x05\0\x01B\x05\x01r\x03\x05owners\x02ids\x04jsons\x04\0\
+\x09data-file\x03\0\0\x01p\x01\x01@\x01\x04kinds\0\x02\x04\0\x05files\x01\x03\x03\
+\0\x1amod-client:mods/data@0.2.0\x05\x01\x01B\x03\x01p}\x01r\x03\x02ids\x05count\
+y\x0acomponents\0\x04\0\x0aitem-stack\x03\0\x01\x03\0\x1cmod-client:items/stack@\
+0.2.0\x05\x02\x02\x03\0\x02\x0aitem-stack\x01B\x0c\x02\x03\x02\x01\x03\x04\0\x0a\
+item-stack\x03\0\0\x01ps\x01r\x0a\x05stack\x01\x04names\x07tooltip\x02\x09namesp\
+aces\x04paths\x08mod-names\x09max-stacky\x04tags\x02\x04tabs\x02\x08creative\x7f\
+\x04\0\x05entry\x03\0\x03\x01@\0\0w\x04\0\x08revision\x01\x05\x01p\x04\x01@\0\0\x06\
+\x04\0\x07entries\x01\x07\x01@\x01\x05stack\x01\0s\x04\0\x0cdisplay-name\x01\x08\
+\x03\0\x1emod-client:items/catalog@0.2.0\x05\x04\x01B\x05\x02\x03\x02\x01\x03\x04\
+\0\x0aitem-stack\x03\0\0\x01p\x01\x01@\x01\x06stacks\x02\x01\0\x04\0\x04warm\x01\
+\x03\x03\0\x1cmod-client:items/icons@0.2.0\x05\x05\x01B\x07\x01@\x01\x04texts\0v\
+\x04\0\x05width\x01\0\x01ps\x01@\x02\x03keys\x04args\x01\0s\x04\0\x09translate\x01\
+\x02\x01@\0\0s\x04\0\x08language\x01\x03\x03\0\x19mod-client:gui/text@0.2.0\x05\x06\
+\x01B\x10\x01r\x02\x04hints\x0amax-lengthy\x04\0\x0afield-spec\x03\0\0\x01@\x01\x04\
+spec\x01\0y\x04\0\x06create\x01\x02\x01@\x01\x05fieldy\x01\0\x04\0\x06remove\x01\
+\x03\x01@\x01\x05fieldy\0s\x04\0\x05value\x01\x04\x01@\x02\x05fieldy\x05values\x01\
+\0\x04\0\x09set-value\x01\x05\x01@\x02\x05fieldy\x07focused\x7f\x01\0\x04\0\x05f\
+ocus\x01\x06\x01@\x02\x05fieldy\x05colory\x01\0\x04\0\x09set-color\x01\x07\x01@\x02\
+\x05fieldy\x04hints\x01\0\x04\0\x08set-hint\x01\x08\x03\0\x1fmod-client:gui/text\
+-field@0.2.0\x05\x07\x01B\x08\x01r\x04\x01xv\x01yv\x05widthv\x06heightv\x04\0\x04\
+rect\x03\0\0\x01r\x02\x05widthv\x06heightv\x04\0\x04size\x03\0\x02\x01m\x03\x04l\
+eft\x06center\x05right\x04\0\x05align\x03\0\x04\x01m\x04\x05right\x02up\x04left\x04\
+down\x04\0\x09direction\x03\0\x06\x03\0\x1amod-client:gui/types@0.2.0\x05\x08\x02\
+\x03\0\x07\x04rect\x02\x03\0\x07\x04size\x01B\x0e\x02\x03\x02\x01\x09\x04\0\x04r\
+ect\x03\0\0\x02\x03\x02\x01\x0a\x04\0\x04size\x03\0\x02\x02\x03\x02\x01\x03\x04\0\
+\x0aitem-stack\x03\0\x04\x01r\x0a\x04kinds\x05titles\x09containery\x0aslot-count\
+y\x04rect\x01\x06screen\x03\x09gui-scaley\x04left\x01\x05right\x01\x06typing\x7f\
 \x04\0\x09menu-info\x03\0\x06\x01k\x07\x01@\0\0\x08\x04\0\x07current\x01\x09\x01\
 p\x05\x01@\0\0\x0a\x04\0\x05slots\x01\x0b\x03\0\x19mod-client:gui/menu@0.2.0\x05\
-\x0b\x02\x03\0\x07\x05align\x02\x03\0\x07\x09direction\x01B3\x02\x03\x02\x01\x09\
-\x04\0\x04rect\x03\0\0\x02\x03\x02\x01\x0c\x04\0\x05align\x03\0\x02\x02\x03\x02\x01\
-\x0d\x04\0\x09direction\x03\0\x04\x02\x03\x02\x01\x03\x04\0\x0aitem-stack\x03\0\x06\
-\x01m\x02\x0bbeside-menu\x09over-menu\x04\0\x05layer\x03\0\x08\x01ps\x01r\x06\x05\
-stack\x07\x01xv\x01yv\x0bdecorations\x7f\x07tooltip\x7f\x05extra\x0a\x04\0\x07it\
-em-op\x03\0\x0b\x01p\x07\x01r\x06\x06stacks\x0d\x01xv\x01yv\x06periody\x07toolti\
-p\x7f\x05extra\x0a\x04\0\x08cycle-op\x03\0\x0e\x01r\x02\x06sprites\x04rect\x01\x04\
-\0\x09sprite-op\x03\0\x10\x01r\x05\x07textures\x04rect\x01\x02uv\x01\x0dtexture-\
-widthv\x0etexture-heightv\x04\0\x0atexture-op\x03\0\x12\x01kv\x01r\x07\x04texts\x01\
-xv\x01yv\x05colory\x06shadow\x7f\x05align\x03\x09max-width\x14\x04\0\x07text-op\x03\
-\0\x15\x01r\x02\x04rect\x01\x05colory\x04\0\x07fill-op\x03\0\x17\x01r\x04\x06spr\
-ites\x04rect\x01\x09direction\x05\x05ticksy\x04\0\x0bprogress-op\x03\0\x19\x01r\x02\
-\x04rect\x01\x05lines\x0a\x04\0\x0atooltip-op\x03\0\x1b\x01r\x02\x06entitys\x04r\
-ect\x01\x04\0\x09entity-op\x03\0\x1d\x01r\x02\x05fieldy\x04rect\x01\x04\0\x08fie\
-ld-op\x03\0\x1f\x01q\x0a\x04item\x01\x0c\0\x05cycle\x01\x0f\0\x06sprite\x01\x11\0\
-\x07texture\x01\x13\0\x04text\x01\x16\0\x04fill\x01\x18\0\x08progress\x01\x1a\0\x07\
-tooltip\x01\x1c\0\x06entity\x01\x1e\0\x05field\x01\x20\0\x04\0\x02op\x03\0!\x01k\
-y\x01r\x04\x02idy\x04rect\x01\x06scroll\x7f\x05hover#\x04\0\x06region\x03\0$\x01\
-m\x03\x06always\x09over-item\x05modal\x04\0\x08key-when\x03\0&\x01r\x03\x03keys\x07\
-control\x7f\x04when'\x04\0\x0bkey-binding\x03\0(\x01p\"\x01p%\x01p)\x01r\x04\x03\
-ops*\x07regions+\x04keys,\x05modal\x7f\x04\0\x07content\x03\0-\x01@\x02\x05layer\
-\x09\x07content.\x01\0\x04\0\x03set\x01/\x01@\x01\x05layer\x09\x01\0\x04\0\x05cl\
-ear\x010\x03\0\x1amod-client:gui/panel@0.2.0\x05\x0e\x01B\x0b\x02\x03\x02\x01\x03\
-\x04\0\x0aitem-stack\x03\0\0\x01m\x04\x08survival\x08creative\x09adventure\x09sp\
-ectator\x04\0\x09game-mode\x03\0\x02\x01p\x01\x01@\0\0\x04\x04\0\x04main\x01\x05\
-\x01@\0\0\x03\x04\0\x04mode\x01\x06\x01@\x01\x04names\0\x7f\x04\0\x0bhas-command\
-\x01\x07\x03\0!mod-client:player/inventory@0.2.0\x05\x0f\x01B\x11\x02\x03\x02\x01\
-\x03\x04\0\x0aitem-stack\x03\0\0\x01p\x01\x01r\x02\x04sloty\x06stacks\x02\x04\0\x0a\
-ghost-slot\x03\0\x03\x01j\0\x01s\x01@\x03\x09containery\x06recipey\x03max\x7f\0\x05\
-\x04\0\x0cplace-recipe\x01\x06\x01p\x04\x01@\x02\x09containery\x05slots\x07\x01\0\
-\x04\0\x05ghost\x01\x08\x01@\x02\x04sloty\x05stack\x01\0\x05\x04\0\x0dcreative-s\
-lot\x01\x09\x01@\x01\x07commands\0\x05\x04\0\x07command\x01\x0a\x01@\x01\x02ids\x01\
-\0\x04\0\x05sound\x01\x0b\x03\0\x1fmod-client:player/actions@0.2.0\x05\x10\x01B\x13\
-\x02\x03\x02\x01\x03\x04\0\x0aitem-stack\x03\0\0\x01p\x01\x01r\x01\x06stacks\x02\
-\x04\0\x0brecipe-slot\x03\0\x03\x01ks\x01p\x04\x01o\x02yy\x01k\x07\x01o\x02sv\x01\
-p\x09\x01ky\x01r\x07\x02id\x05\x0brecipe-types\x06inputs\x06\x07outputs\x06\x05s\
-hape\x08\x06values\x0a\x07book-id\x0b\x04\0\x06recipe\x03\0\x0c\x01@\0\0w\x04\0\x08\
-revision\x01\x0e\x01p\x0d\x01@\0\0\x0f\x04\0\x03all\x01\x10\x03\0!mod-client:rec\
-ipes/registry@0.2.0\x05\x11\x01B\x09\x02\x03\x02\x01\x03\x04\0\x0aitem-stack\x03\
-\0\0\x01pv\x01ps\x01r\x07\x05blocks\x04item\x01\x09dimensions\x05min-yz\x05per-y\
-\x02\x07only-in\x03\x07more-in\x03\x04\0\x03ore\x03\0\x04\x01p\x05\x01@\0\0\x06\x04\
-\0\x04ores\x01\x07\x03\00mod-client:world-generation/ore-generation@0.2.0\x05\x12\
-\x01B\x0f\x02\x03\x02\x01\x03\x04\0\x0aitem-stack\x03\0\0\x01m\x03\x05block\x06e\
-ntity\x05chest\x04\0\x0bsource-kind\x03\0\x02\x01q\x0b\x0bplayer-kill\0\0\x0asil\
-k-touch\0\0\x06shears\0\0\x07looting\0\0\x07fortune\0\0\x0esmelts-on-fire\0\0\x04\
-tool\0\0\x0bconditional\0\0\x09enchanted\0\0\x0brandom-dyes\0\0\x0fsuspicious-st\
-ew\0\0\x04\0\x04note\x03\0\x04\x01p\x05\x01r\x05\x05stack\x01\x06chancev\x03minv\
-\x03maxv\x05notes\x06\x04\0\x04drop\x03\0\x07\x01p\x08\x01r\x04\x02ids\x04kind\x03\
-\x06sources\x05drops\x09\x04\0\x05table\x03\0\x0a\x01p\x0b\x01@\0\0\x0c\x04\0\x06\
-tables\x01\x0d\x03\0!mod-client:loot/loot-tables@0.2.0\x05\x13\x01B\x09\x02\x03\x02\
-\x01\x03\x04\0\x0aitem-stack\x03\0\0\x01p\x01\x01ps\x01r\x07\x0aprofessions\x05l\
-evely\x05wants\x02\x05gives\x01\x08max-usesy\x02xpy\x0evillager-types\x03\x04\0\x05\
-offer\x03\0\x04\x01p\x05\x01@\0\0\x06\x04\0\x06offers\x01\x07\x03\0\x1fmod-clien\
-t:trading/trades@0.2.0\x05\x14\x02\x03\0\x08\x09menu-info\x01B\x1a\x02\x03\x02\x01\
-\x0a\x04\0\x04size\x03\0\0\x02\x03\x02\x01\x15\x04\0\x09menu-info\x03\0\x02\x02\x03\
-\x02\x01\x03\x04\0\x0aitem-stack\x03\0\x04\x01n\x03\x05shift\x07control\x03alt\x04\
-\0\x09modifiers\x03\0\x06\x01m\x03\x04left\x05right\x06middle\x04\0\x0cmouse-but\
-ton\x03\0\x08\x01k\x05\x01r\x06\x06regiony\x01xv\x01yv\x06button\x09\x09modifier\
-s\x07\x07hovered\x0a\x04\0\x05click\x03\0\x0b\x01ky\x01r\x04\x06region\x0d\x01xv\
-\x01yv\x06button\x09\x04\0\x07release\x03\0\x0e\x01r\x04\x06regiony\x01xv\x01yv\x05\
-linesv\x04\0\x06scroll\x03\0\x10\x01r\x03\x03keys\x09modifiers\x07\x07hovered\x0a\
-\x04\0\x03key\x03\0\x12\x01r\x03\x05fieldy\x03keys\x09modifiers\x07\x04\0\x09fie\
-ld-key\x03\0\x14\x01r\x02\x05fieldy\x05values\x04\0\x0dfield-changed\x03\0\x16\x01\
-q\x0e\x04menu\x01\x03\0\x0bmenu-closed\0\0\x05click\x01\x0c\0\x07release\x01\x0f\
-\0\x06scroll\x01\x11\0\x03key\x01\x13\0\x06escape\0\0\x0dfield-changed\x01\x17\0\
-\x09field-key\x01\x15\0\x04tick\0\0\x07resized\x01\x01\0\x08language\0\0\x07reci\
-pes\0\0\x06config\0\0\x04\0\x05event\x03\0\x18\x03\0\x1emod-client:module/events\
-@0.2.0\x05\x16\x02\x03\0\x10\x05event\x01B\x08\x02\x03\x02\x01\x17\x04\0\x05even\
-t\x03\0\0\x01j\0\x01s\x01C\0\0\x02\x04\0\x04init\x01\x03\x01p\x01\x01C\x01\x06ev\
-ents\x04\x01\0\x04\0\x06handle\x01\x05\x04\0!mod-client:module/lifecycle@0.2.0\x05\
-\x18\x04\0\x1emod-client:module/module@0.2.0\x04\0\x0b\x0c\x01\0\x06module\x03\0\
-\0\0G\x09producers\x01\x0cprocessed-by\x02\x0dwit-component\x070.262.0\x10wit-bi\
-ndgen-rust\x060.63.0";
+\x0b\x01B\x03\x01ks\x01@\x01\x04names\0\0\x04\0\x09bound-key\x01\x01\x03\0!mod-c\
+lient:gui/key-mappings@0.2.0\x05\x0c\x02\x03\0\x07\x05align\x02\x03\0\x07\x09dir\
+ection\x01B6\x02\x03\x02\x01\x09\x04\0\x04rect\x03\0\0\x02\x03\x02\x01\x0d\x04\0\
+\x05align\x03\0\x02\x02\x03\x02\x01\x0e\x04\0\x09direction\x03\0\x04\x02\x03\x02\
+\x01\x03\x04\0\x0aitem-stack\x03\0\x06\x01m\x02\x0bbeside-menu\x09over-menu\x04\0\
+\x05layer\x03\0\x08\x01ps\x01r\x06\x05stack\x07\x01xv\x01yv\x0bdecorations\x7f\x07\
+tooltip\x7f\x05extra\x0a\x04\0\x07item-op\x03\0\x0b\x01p\x07\x01r\x06\x06stacks\x0d\
+\x01xv\x01yv\x06periody\x07tooltip\x7f\x05extra\x0a\x04\0\x08cycle-op\x03\0\x0e\x01\
+r\x02\x06sprites\x04rect\x01\x04\0\x09sprite-op\x03\0\x10\x01r\x05\x07textures\x04\
+rect\x01\x02uv\x01\x0dtexture-widthv\x0etexture-heightv\x04\0\x0atexture-op\x03\0\
+\x12\x01kv\x01r\x07\x04texts\x01xv\x01yv\x05colory\x06shadow\x7f\x05align\x03\x09\
+max-width\x14\x04\0\x07text-op\x03\0\x15\x01r\x02\x04rect\x01\x05colory\x04\0\x07\
+fill-op\x03\0\x17\x01pv\x01r\x06\x06sprites\x04rect\x01\x09direction\x05\x05tick\
+sy\x06shrink\x7f\x05steps\x19\x04\0\x0bprogress-op\x03\0\x1a\x01r\x03\x06regiony\
+\x07hovered\x7f\x05county\x04\0\x08hover-op\x03\0\x1c\x01r\x02\x04rect\x01\x05li\
+nes\x0a\x04\0\x0atooltip-op\x03\0\x1e\x01r\x02\x06entitys\x04rect\x01\x04\0\x09e\
+ntity-op\x03\0\x20\x01r\x02\x05fieldy\x04rect\x01\x04\0\x08field-op\x03\0\"\x01q\
+\x0b\x04item\x01\x0c\0\x05cycle\x01\x0f\0\x06sprite\x01\x11\0\x07texture\x01\x13\
+\0\x04text\x01\x16\0\x04fill\x01\x18\0\x08progress\x01\x1b\0\x07tooltip\x01\x1f\0\
+\x06entity\x01!\0\x05field\x01#\0\x05hover\x01\x1d\0\x04\0\x02op\x03\0$\x01ky\x01\
+r\x04\x02idy\x04rect\x01\x06scroll\x7f\x05hover&\x04\0\x06region\x03\0'\x01m\x03\
+\x06always\x09over-item\x05modal\x04\0\x08key-when\x03\0)\x01r\x03\x03keys\x07co\
+ntrol\x7f\x04when*\x04\0\x0bkey-binding\x03\0+\x01p%\x01p(\x01p,\x01r\x05\x03ops\
+-\x07regions.\x04keys/\x05modal\x7f\x0ahides-menu\x7f\x04\0\x07content\x03\00\x01\
+@\x02\x05layer\x09\x07content1\x01\0\x04\0\x03set\x012\x01@\x01\x05layer\x09\x01\
+\0\x04\0\x05clear\x013\x03\0\x1amod-client:gui/panel@0.2.0\x05\x0f\x01B\x0b\x02\x03\
+\x02\x01\x03\x04\0\x0aitem-stack\x03\0\0\x01m\x04\x08survival\x08creative\x09adv\
+enture\x09spectator\x04\0\x09game-mode\x03\0\x02\x01p\x01\x01@\0\0\x04\x04\0\x04\
+main\x01\x05\x01@\0\0\x03\x04\0\x04mode\x01\x06\x01@\x01\x04names\0\x7f\x04\0\x0b\
+has-command\x01\x07\x03\0!mod-client:player/inventory@0.2.0\x05\x10\x01B\x15\x02\
+\x03\x02\x01\x03\x04\0\x0aitem-stack\x03\0\0\x01p\x01\x01r\x02\x04sloty\x06stack\
+s\x02\x04\0\x0aghost-slot\x03\0\x03\x01j\0\x01s\x01@\x03\x09containery\x06recipe\
+y\x03max\x7f\0\x05\x04\0\x0cplace-recipe\x01\x06\x01p\x04\x01@\x02\x09containery\
+\x05slots\x07\x01\0\x04\0\x05ghost\x01\x08\x01@\x02\x04sloty\x05stack\x01\0\x05\x04\
+\0\x0dcreative-slot\x01\x09\x01@\x01\x05stack\x01\0\x05\x04\0\x05carry\x01\x0a\x01\
+@\0\0\x05\x04\0\x0bopen-config\x01\x0b\x01@\x01\x07commands\0\x05\x04\0\x07comma\
+nd\x01\x0c\x01@\x01\x02ids\x01\0\x04\0\x05sound\x01\x0d\x03\0\x1fmod-client:play\
+er/actions@0.2.0\x05\x11\x01B\x13\x02\x03\x02\x01\x03\x04\0\x0aitem-stack\x03\0\0\
+\x01p\x01\x01r\x01\x06stacks\x02\x04\0\x0brecipe-slot\x03\0\x03\x01ks\x01p\x04\x01\
+o\x02yy\x01k\x07\x01o\x02sv\x01p\x09\x01ky\x01r\x07\x02id\x05\x0brecipe-types\x06\
+inputs\x06\x07outputs\x06\x05shape\x08\x06values\x0a\x07book-id\x0b\x04\0\x06rec\
+ipe\x03\0\x0c\x01@\0\0w\x04\0\x08revision\x01\x0e\x01p\x0d\x01@\0\0\x0f\x04\0\x03\
+all\x01\x10\x03\0!mod-client:recipes/registry@0.2.0\x05\x12\x01B\x14\x02\x03\x02\
+\x01\x03\x04\0\x0aitem-stack\x03\0\0\x01r\x05\x04item\x01\x0aburn-ticksy\x05spee\
+dv\x0ffast-burn-ticksy\x0afast-speedv\x04\0\x04fuel\x03\0\x02\x01r\x02\x04item\x01\
+\x06chancev\x04\0\x0bcompostable\x03\0\x04\x01p\x01\x01py\x01r\x05\x02ids\x04lef\
+t\x06\x05right\x06\x07outputs\x06\x05costs\x07\x04\0\x0bstation-use\x03\0\x08\x01\
+p\x03\x01@\0\0\x0a\x04\0\x05fuels\x01\x0b\x01p\x05\x01@\0\0\x0c\x04\0\x0ccompost\
+ables\x01\x0d\x01p\x09\x01@\0\0\x0e\x04\0\x05anvil\x01\x0f\x04\0\x0agrindstone\x01\
+\x0f\x03\0\"mod-client:recipes/item-uses@0.2.0\x05\x13\x01B\x09\x02\x03\x02\x01\x03\
+\x04\0\x0aitem-stack\x03\0\0\x01pv\x01ps\x01r\x07\x05blocks\x04item\x01\x09dimen\
+sions\x05min-yz\x05per-y\x02\x07only-in\x03\x07more-in\x03\x04\0\x03ore\x03\0\x04\
+\x01p\x05\x01@\0\0\x06\x04\0\x04ores\x01\x07\x03\00mod-client:world-generation/o\
+re-generation@0.2.0\x05\x14\x01B\x0f\x02\x03\x02\x01\x03\x04\0\x0aitem-stack\x03\
+\0\0\x01m\x03\x05block\x06entity\x05chest\x04\0\x0bsource-kind\x03\0\x02\x01q\x0b\
+\x0bplayer-kill\0\0\x0asilk-touch\0\0\x06shears\0\0\x07looting\0\0\x07fortune\0\0\
+\x0esmelts-on-fire\0\0\x04tool\0\0\x0bconditional\0\0\x09enchanted\0\0\x0brandom\
+-dyes\0\0\x0fsuspicious-stew\0\0\x04\0\x04note\x03\0\x04\x01p\x05\x01r\x05\x05st\
+ack\x01\x06chancev\x03minv\x03maxv\x05notes\x06\x04\0\x04drop\x03\0\x07\x01p\x08\
+\x01r\x04\x02ids\x04kind\x03\x06sources\x05drops\x09\x04\0\x05table\x03\0\x0a\x01\
+p\x0b\x01@\0\0\x0c\x04\0\x06tables\x01\x0d\x03\0!mod-client:loot/loot-tables@0.2\
+.0\x05\x15\x01B\x09\x02\x03\x02\x01\x03\x04\0\x0aitem-stack\x03\0\0\x01p\x01\x01\
+ps\x01r\x07\x0aprofessions\x05levely\x05wants\x02\x05gives\x01\x08max-usesy\x02x\
+py\x0evillager-types\x03\x04\0\x05offer\x03\0\x04\x01p\x05\x01@\0\0\x06\x04\0\x06\
+offers\x01\x07\x03\0\x1fmod-client:trading/trades@0.2.0\x05\x16\x02\x03\0\x08\x09\
+menu-info\x01B\x1a\x02\x03\x02\x01\x0a\x04\0\x04size\x03\0\0\x02\x03\x02\x01\x17\
+\x04\0\x09menu-info\x03\0\x02\x02\x03\x02\x01\x03\x04\0\x0aitem-stack\x03\0\x04\x01\
+n\x03\x05shift\x07control\x03alt\x04\0\x09modifiers\x03\0\x06\x01m\x03\x04left\x05\
+right\x06middle\x04\0\x0cmouse-button\x03\0\x08\x01k\x05\x01r\x06\x06regiony\x01\
+xv\x01yv\x06button\x09\x09modifiers\x07\x07hovered\x0a\x04\0\x05click\x03\0\x0b\x01\
+ky\x01r\x04\x06region\x0d\x01xv\x01yv\x06button\x09\x04\0\x07release\x03\0\x0e\x01\
+r\x05\x06regiony\x01xv\x01yv\x05linesv\x09modifiers\x07\x04\0\x06scroll\x03\0\x10\
+\x01r\x03\x03keys\x09modifiers\x07\x07hovered\x0a\x04\0\x03key\x03\0\x12\x01r\x03\
+\x05fieldy\x03keys\x09modifiers\x07\x04\0\x09field-key\x03\0\x14\x01r\x02\x05fie\
+ldy\x05values\x04\0\x0dfield-changed\x03\0\x16\x01q\x0e\x04menu\x01\x03\0\x0bmen\
+u-closed\0\0\x05click\x01\x0c\0\x07release\x01\x0f\0\x06scroll\x01\x11\0\x03key\x01\
+\x13\0\x06escape\0\0\x0dfield-changed\x01\x17\0\x09field-key\x01\x15\0\x04tick\0\
+\0\x07resized\x01\x01\0\x08language\0\0\x07recipes\0\0\x06config\0\0\x04\0\x05ev\
+ent\x03\0\x18\x03\0\x1emod-client:module/events@0.2.0\x05\x18\x02\x03\0\x12\x05e\
+vent\x01B\x08\x02\x03\x02\x01\x19\x04\0\x05event\x03\0\0\x01j\0\x01s\x01C\0\0\x02\
+\x04\0\x04init\x01\x03\x01p\x01\x01C\x01\x06events\x04\x01\0\x04\0\x06handle\x01\
+\x05\x04\0!mod-client:module/lifecycle@0.2.0\x05\x1a\x04\0\x1emod-client:module/\
+module@0.2.0\x04\0\x0b\x0c\x01\0\x06module\x03\0\0\0G\x09producers\x01\x0cproces\
+sed-by\x02\x0dwit-component\x070.262.0\x10wit-bindgen-rust\x060.63.0";
         };
     };
 }
@@ -5340,112 +6611,124 @@ pub use __export_module_impl as export;
 )]
 #[doc(hidden)]
 #[allow(clippy::octal_escapes)]
-pub static __WIT_BINDGEN_COMPONENT_TYPE: [u8; 4554] = *b"\
-\0asm\x0d\0\x01\0\0\x19\x16wit-component-encoding\x04\0\x07\xad\"\x01A\x02\x01A(\
-\x01B\x08\x01ps\x01px\x01pu\x01q\x07\x07boolean\x01\x7f\0\x07integer\x01x\0\x05f\
-loat\x01u\0\x04text\x01s\0\x05texts\x01\0\0\x08integers\x01\x01\0\x06floats\x01\x02\
-\0\x04\0\x05value\x03\0\x03\x01k\x04\x01@\x01\x02ids\0\x05\x04\0\x03get\x01\x06\x03\
-\0\x1emod-client:config/config@0.2.0\x05\0\x01B\x05\x01r\x03\x05owners\x02ids\x04\
-jsons\x04\0\x09data-file\x03\0\0\x01p\x01\x01@\x01\x04kinds\0\x02\x04\0\x05files\
-\x01\x03\x03\0\x1amod-client:mods/data@0.2.0\x05\x01\x01B\x03\x01p}\x01r\x03\x02\
-ids\x05county\x0acomponents\0\x04\0\x0aitem-stack\x03\0\x01\x03\0\x1cmod-client:\
-items/stack@0.2.0\x05\x02\x02\x03\0\x02\x0aitem-stack\x01B\x0c\x02\x03\x02\x01\x03\
-\x04\0\x0aitem-stack\x03\0\0\x01ps\x01r\x0a\x05stack\x01\x04names\x07tooltip\x02\
-\x09namespaces\x04paths\x08mod-names\x09max-stacky\x04tags\x02\x04tabs\x02\x08cr\
-eative\x7f\x04\0\x05entry\x03\0\x03\x01@\0\0w\x04\0\x08revision\x01\x05\x01p\x04\
-\x01@\0\0\x06\x04\0\x07entries\x01\x07\x01@\x01\x05stack\x01\0s\x04\0\x0cdisplay\
--name\x01\x08\x03\0\x1emod-client:items/catalog@0.2.0\x05\x04\x01B\x05\x02\x03\x02\
-\x01\x03\x04\0\x0aitem-stack\x03\0\0\x01p\x01\x01@\x01\x06stacks\x02\x01\0\x04\0\
-\x04warm\x01\x03\x03\0\x1cmod-client:items/icons@0.2.0\x05\x05\x01B\x07\x01@\x01\
-\x04texts\0v\x04\0\x05width\x01\0\x01ps\x01@\x02\x03keys\x04args\x01\0s\x04\0\x09\
-translate\x01\x02\x01@\0\0s\x04\0\x08language\x01\x03\x03\0\x19mod-client:gui/te\
-xt@0.2.0\x05\x06\x01B\x10\x01r\x02\x04hints\x0amax-lengthy\x04\0\x0afield-spec\x03\
-\0\0\x01@\x01\x04spec\x01\0y\x04\0\x06create\x01\x02\x01@\x01\x05fieldy\x01\0\x04\
-\0\x06remove\x01\x03\x01@\x01\x05fieldy\0s\x04\0\x05value\x01\x04\x01@\x02\x05fi\
-eldy\x05values\x01\0\x04\0\x09set-value\x01\x05\x01@\x02\x05fieldy\x07focused\x7f\
-\x01\0\x04\0\x05focus\x01\x06\x01@\x02\x05fieldy\x05colory\x01\0\x04\0\x09set-co\
-lor\x01\x07\x01@\x02\x05fieldy\x04hints\x01\0\x04\0\x08set-hint\x01\x08\x03\0\x1f\
-mod-client:gui/text-field@0.2.0\x05\x07\x01B\x08\x01r\x04\x01xv\x01yv\x05widthv\x06\
-heightv\x04\0\x04rect\x03\0\0\x01r\x02\x05widthv\x06heightv\x04\0\x04size\x03\0\x02\
-\x01m\x03\x04left\x06center\x05right\x04\0\x05align\x03\0\x04\x01m\x04\x05right\x02\
-up\x04left\x04down\x04\0\x09direction\x03\0\x06\x03\0\x1amod-client:gui/types@0.\
-2.0\x05\x08\x02\x03\0\x07\x04rect\x02\x03\0\x07\x04size\x01B\x0e\x02\x03\x02\x01\
-\x09\x04\0\x04rect\x03\0\0\x02\x03\x02\x01\x0a\x04\0\x04size\x03\0\x02\x02\x03\x02\
-\x01\x03\x04\0\x0aitem-stack\x03\0\x04\x01r\x09\x04kinds\x05titles\x09containery\
-\x0aslot-county\x04rect\x01\x06screen\x03\x04left\x01\x05right\x01\x06typing\x7f\
+pub static __WIT_BINDGEN_COMPONENT_TYPE: [u8; 5096] = *b"\
+\0asm\x0d\0\x01\0\0\x19\x16wit-component-encoding\x04\0\x07\xcb&\x01A\x02\x01A,\x01\
+B\x0b\x01ps\x01px\x01pu\x01q\x07\x07boolean\x01\x7f\0\x07integer\x01x\0\x05float\
+\x01u\0\x04text\x01s\0\x05texts\x01\0\0\x08integers\x01\x01\0\x06floats\x01\x02\0\
+\x04\0\x05value\x03\0\x03\x01k\x04\x01@\x01\x02ids\0\x05\x04\0\x03get\x01\x06\x01\
+j\0\x01s\x01@\x02\x02ids\x05value\x04\0\x07\x04\0\x03set\x01\x08\x03\0\x1emod-cl\
+ient:config/config@0.2.0\x05\0\x01B\x05\x01r\x03\x05owners\x02ids\x04jsons\x04\0\
+\x09data-file\x03\0\0\x01p\x01\x01@\x01\x04kinds\0\x02\x04\0\x05files\x01\x03\x03\
+\0\x1amod-client:mods/data@0.2.0\x05\x01\x01B\x03\x01p}\x01r\x03\x02ids\x05count\
+y\x0acomponents\0\x04\0\x0aitem-stack\x03\0\x01\x03\0\x1cmod-client:items/stack@\
+0.2.0\x05\x02\x02\x03\0\x02\x0aitem-stack\x01B\x0c\x02\x03\x02\x01\x03\x04\0\x0a\
+item-stack\x03\0\0\x01ps\x01r\x0a\x05stack\x01\x04names\x07tooltip\x02\x09namesp\
+aces\x04paths\x08mod-names\x09max-stacky\x04tags\x02\x04tabs\x02\x08creative\x7f\
+\x04\0\x05entry\x03\0\x03\x01@\0\0w\x04\0\x08revision\x01\x05\x01p\x04\x01@\0\0\x06\
+\x04\0\x07entries\x01\x07\x01@\x01\x05stack\x01\0s\x04\0\x0cdisplay-name\x01\x08\
+\x03\0\x1emod-client:items/catalog@0.2.0\x05\x04\x01B\x05\x02\x03\x02\x01\x03\x04\
+\0\x0aitem-stack\x03\0\0\x01p\x01\x01@\x01\x06stacks\x02\x01\0\x04\0\x04warm\x01\
+\x03\x03\0\x1cmod-client:items/icons@0.2.0\x05\x05\x01B\x07\x01@\x01\x04texts\0v\
+\x04\0\x05width\x01\0\x01ps\x01@\x02\x03keys\x04args\x01\0s\x04\0\x09translate\x01\
+\x02\x01@\0\0s\x04\0\x08language\x01\x03\x03\0\x19mod-client:gui/text@0.2.0\x05\x06\
+\x01B\x10\x01r\x02\x04hints\x0amax-lengthy\x04\0\x0afield-spec\x03\0\0\x01@\x01\x04\
+spec\x01\0y\x04\0\x06create\x01\x02\x01@\x01\x05fieldy\x01\0\x04\0\x06remove\x01\
+\x03\x01@\x01\x05fieldy\0s\x04\0\x05value\x01\x04\x01@\x02\x05fieldy\x05values\x01\
+\0\x04\0\x09set-value\x01\x05\x01@\x02\x05fieldy\x07focused\x7f\x01\0\x04\0\x05f\
+ocus\x01\x06\x01@\x02\x05fieldy\x05colory\x01\0\x04\0\x09set-color\x01\x07\x01@\x02\
+\x05fieldy\x04hints\x01\0\x04\0\x08set-hint\x01\x08\x03\0\x1fmod-client:gui/text\
+-field@0.2.0\x05\x07\x01B\x08\x01r\x04\x01xv\x01yv\x05widthv\x06heightv\x04\0\x04\
+rect\x03\0\0\x01r\x02\x05widthv\x06heightv\x04\0\x04size\x03\0\x02\x01m\x03\x04l\
+eft\x06center\x05right\x04\0\x05align\x03\0\x04\x01m\x04\x05right\x02up\x04left\x04\
+down\x04\0\x09direction\x03\0\x06\x03\0\x1amod-client:gui/types@0.2.0\x05\x08\x02\
+\x03\0\x07\x04rect\x02\x03\0\x07\x04size\x01B\x0e\x02\x03\x02\x01\x09\x04\0\x04r\
+ect\x03\0\0\x02\x03\x02\x01\x0a\x04\0\x04size\x03\0\x02\x02\x03\x02\x01\x03\x04\0\
+\x0aitem-stack\x03\0\x04\x01r\x0a\x04kinds\x05titles\x09containery\x0aslot-count\
+y\x04rect\x01\x06screen\x03\x09gui-scaley\x04left\x01\x05right\x01\x06typing\x7f\
 \x04\0\x09menu-info\x03\0\x06\x01k\x07\x01@\0\0\x08\x04\0\x07current\x01\x09\x01\
 p\x05\x01@\0\0\x0a\x04\0\x05slots\x01\x0b\x03\0\x19mod-client:gui/menu@0.2.0\x05\
-\x0b\x02\x03\0\x07\x05align\x02\x03\0\x07\x09direction\x01B3\x02\x03\x02\x01\x09\
-\x04\0\x04rect\x03\0\0\x02\x03\x02\x01\x0c\x04\0\x05align\x03\0\x02\x02\x03\x02\x01\
-\x0d\x04\0\x09direction\x03\0\x04\x02\x03\x02\x01\x03\x04\0\x0aitem-stack\x03\0\x06\
-\x01m\x02\x0bbeside-menu\x09over-menu\x04\0\x05layer\x03\0\x08\x01ps\x01r\x06\x05\
-stack\x07\x01xv\x01yv\x0bdecorations\x7f\x07tooltip\x7f\x05extra\x0a\x04\0\x07it\
-em-op\x03\0\x0b\x01p\x07\x01r\x06\x06stacks\x0d\x01xv\x01yv\x06periody\x07toolti\
-p\x7f\x05extra\x0a\x04\0\x08cycle-op\x03\0\x0e\x01r\x02\x06sprites\x04rect\x01\x04\
-\0\x09sprite-op\x03\0\x10\x01r\x05\x07textures\x04rect\x01\x02uv\x01\x0dtexture-\
-widthv\x0etexture-heightv\x04\0\x0atexture-op\x03\0\x12\x01kv\x01r\x07\x04texts\x01\
-xv\x01yv\x05colory\x06shadow\x7f\x05align\x03\x09max-width\x14\x04\0\x07text-op\x03\
-\0\x15\x01r\x02\x04rect\x01\x05colory\x04\0\x07fill-op\x03\0\x17\x01r\x04\x06spr\
-ites\x04rect\x01\x09direction\x05\x05ticksy\x04\0\x0bprogress-op\x03\0\x19\x01r\x02\
-\x04rect\x01\x05lines\x0a\x04\0\x0atooltip-op\x03\0\x1b\x01r\x02\x06entitys\x04r\
-ect\x01\x04\0\x09entity-op\x03\0\x1d\x01r\x02\x05fieldy\x04rect\x01\x04\0\x08fie\
-ld-op\x03\0\x1f\x01q\x0a\x04item\x01\x0c\0\x05cycle\x01\x0f\0\x06sprite\x01\x11\0\
-\x07texture\x01\x13\0\x04text\x01\x16\0\x04fill\x01\x18\0\x08progress\x01\x1a\0\x07\
-tooltip\x01\x1c\0\x06entity\x01\x1e\0\x05field\x01\x20\0\x04\0\x02op\x03\0!\x01k\
-y\x01r\x04\x02idy\x04rect\x01\x06scroll\x7f\x05hover#\x04\0\x06region\x03\0$\x01\
-m\x03\x06always\x09over-item\x05modal\x04\0\x08key-when\x03\0&\x01r\x03\x03keys\x07\
-control\x7f\x04when'\x04\0\x0bkey-binding\x03\0(\x01p\"\x01p%\x01p)\x01r\x04\x03\
-ops*\x07regions+\x04keys,\x05modal\x7f\x04\0\x07content\x03\0-\x01@\x02\x05layer\
-\x09\x07content.\x01\0\x04\0\x03set\x01/\x01@\x01\x05layer\x09\x01\0\x04\0\x05cl\
-ear\x010\x03\0\x1amod-client:gui/panel@0.2.0\x05\x0e\x01B\x0b\x02\x03\x02\x01\x03\
-\x04\0\x0aitem-stack\x03\0\0\x01m\x04\x08survival\x08creative\x09adventure\x09sp\
-ectator\x04\0\x09game-mode\x03\0\x02\x01p\x01\x01@\0\0\x04\x04\0\x04main\x01\x05\
-\x01@\0\0\x03\x04\0\x04mode\x01\x06\x01@\x01\x04names\0\x7f\x04\0\x0bhas-command\
-\x01\x07\x03\0!mod-client:player/inventory@0.2.0\x05\x0f\x01B\x11\x02\x03\x02\x01\
-\x03\x04\0\x0aitem-stack\x03\0\0\x01p\x01\x01r\x02\x04sloty\x06stacks\x02\x04\0\x0a\
-ghost-slot\x03\0\x03\x01j\0\x01s\x01@\x03\x09containery\x06recipey\x03max\x7f\0\x05\
-\x04\0\x0cplace-recipe\x01\x06\x01p\x04\x01@\x02\x09containery\x05slots\x07\x01\0\
-\x04\0\x05ghost\x01\x08\x01@\x02\x04sloty\x05stack\x01\0\x05\x04\0\x0dcreative-s\
-lot\x01\x09\x01@\x01\x07commands\0\x05\x04\0\x07command\x01\x0a\x01@\x01\x02ids\x01\
-\0\x04\0\x05sound\x01\x0b\x03\0\x1fmod-client:player/actions@0.2.0\x05\x10\x01B\x13\
-\x02\x03\x02\x01\x03\x04\0\x0aitem-stack\x03\0\0\x01p\x01\x01r\x01\x06stacks\x02\
-\x04\0\x0brecipe-slot\x03\0\x03\x01ks\x01p\x04\x01o\x02yy\x01k\x07\x01o\x02sv\x01\
-p\x09\x01ky\x01r\x07\x02id\x05\x0brecipe-types\x06inputs\x06\x07outputs\x06\x05s\
-hape\x08\x06values\x0a\x07book-id\x0b\x04\0\x06recipe\x03\0\x0c\x01@\0\0w\x04\0\x08\
-revision\x01\x0e\x01p\x0d\x01@\0\0\x0f\x04\0\x03all\x01\x10\x03\0!mod-client:rec\
-ipes/registry@0.2.0\x05\x11\x01B\x09\x02\x03\x02\x01\x03\x04\0\x0aitem-stack\x03\
-\0\0\x01pv\x01ps\x01r\x07\x05blocks\x04item\x01\x09dimensions\x05min-yz\x05per-y\
-\x02\x07only-in\x03\x07more-in\x03\x04\0\x03ore\x03\0\x04\x01p\x05\x01@\0\0\x06\x04\
-\0\x04ores\x01\x07\x03\00mod-client:world-generation/ore-generation@0.2.0\x05\x12\
-\x01B\x0f\x02\x03\x02\x01\x03\x04\0\x0aitem-stack\x03\0\0\x01m\x03\x05block\x06e\
-ntity\x05chest\x04\0\x0bsource-kind\x03\0\x02\x01q\x0b\x0bplayer-kill\0\0\x0asil\
-k-touch\0\0\x06shears\0\0\x07looting\0\0\x07fortune\0\0\x0esmelts-on-fire\0\0\x04\
-tool\0\0\x0bconditional\0\0\x09enchanted\0\0\x0brandom-dyes\0\0\x0fsuspicious-st\
-ew\0\0\x04\0\x04note\x03\0\x04\x01p\x05\x01r\x05\x05stack\x01\x06chancev\x03minv\
-\x03maxv\x05notes\x06\x04\0\x04drop\x03\0\x07\x01p\x08\x01r\x04\x02ids\x04kind\x03\
-\x06sources\x05drops\x09\x04\0\x05table\x03\0\x0a\x01p\x0b\x01@\0\0\x0c\x04\0\x06\
-tables\x01\x0d\x03\0!mod-client:loot/loot-tables@0.2.0\x05\x13\x01B\x09\x02\x03\x02\
-\x01\x03\x04\0\x0aitem-stack\x03\0\0\x01p\x01\x01ps\x01r\x07\x0aprofessions\x05l\
-evely\x05wants\x02\x05gives\x01\x08max-usesy\x02xpy\x0evillager-types\x03\x04\0\x05\
-offer\x03\0\x04\x01p\x05\x01@\0\0\x06\x04\0\x06offers\x01\x07\x03\0\x1fmod-clien\
-t:trading/trades@0.2.0\x05\x14\x02\x03\0\x08\x09menu-info\x01B\x1a\x02\x03\x02\x01\
-\x0a\x04\0\x04size\x03\0\0\x02\x03\x02\x01\x15\x04\0\x09menu-info\x03\0\x02\x02\x03\
-\x02\x01\x03\x04\0\x0aitem-stack\x03\0\x04\x01n\x03\x05shift\x07control\x03alt\x04\
-\0\x09modifiers\x03\0\x06\x01m\x03\x04left\x05right\x06middle\x04\0\x0cmouse-but\
-ton\x03\0\x08\x01k\x05\x01r\x06\x06regiony\x01xv\x01yv\x06button\x09\x09modifier\
-s\x07\x07hovered\x0a\x04\0\x05click\x03\0\x0b\x01ky\x01r\x04\x06region\x0d\x01xv\
-\x01yv\x06button\x09\x04\0\x07release\x03\0\x0e\x01r\x04\x06regiony\x01xv\x01yv\x05\
-linesv\x04\0\x06scroll\x03\0\x10\x01r\x03\x03keys\x09modifiers\x07\x07hovered\x0a\
-\x04\0\x03key\x03\0\x12\x01r\x03\x05fieldy\x03keys\x09modifiers\x07\x04\0\x09fie\
-ld-key\x03\0\x14\x01r\x02\x05fieldy\x05values\x04\0\x0dfield-changed\x03\0\x16\x01\
-q\x0e\x04menu\x01\x03\0\x0bmenu-closed\0\0\x05click\x01\x0c\0\x07release\x01\x0f\
-\0\x06scroll\x01\x11\0\x03key\x01\x13\0\x06escape\0\0\x0dfield-changed\x01\x17\0\
-\x09field-key\x01\x15\0\x04tick\0\0\x07resized\x01\x01\0\x08language\0\0\x07reci\
-pes\0\0\x06config\0\0\x04\0\x05event\x03\0\x18\x03\0\x1emod-client:module/events\
-@0.2.0\x05\x16\x04\0>mod-client:module/module-with-all-of-its-exports-removed@0.\
-2.0\x04\0\x0b,\x01\0&module-with-all-of-its-exports-removed\x03\0\0\0G\x09produc\
-ers\x01\x0cprocessed-by\x02\x0dwit-component\x070.262.0\x10wit-bindgen-rust\x060\
-.63.0";
+\x0b\x01B\x03\x01ks\x01@\x01\x04names\0\0\x04\0\x09bound-key\x01\x01\x03\0!mod-c\
+lient:gui/key-mappings@0.2.0\x05\x0c\x02\x03\0\x07\x05align\x02\x03\0\x07\x09dir\
+ection\x01B6\x02\x03\x02\x01\x09\x04\0\x04rect\x03\0\0\x02\x03\x02\x01\x0d\x04\0\
+\x05align\x03\0\x02\x02\x03\x02\x01\x0e\x04\0\x09direction\x03\0\x04\x02\x03\x02\
+\x01\x03\x04\0\x0aitem-stack\x03\0\x06\x01m\x02\x0bbeside-menu\x09over-menu\x04\0\
+\x05layer\x03\0\x08\x01ps\x01r\x06\x05stack\x07\x01xv\x01yv\x0bdecorations\x7f\x07\
+tooltip\x7f\x05extra\x0a\x04\0\x07item-op\x03\0\x0b\x01p\x07\x01r\x06\x06stacks\x0d\
+\x01xv\x01yv\x06periody\x07tooltip\x7f\x05extra\x0a\x04\0\x08cycle-op\x03\0\x0e\x01\
+r\x02\x06sprites\x04rect\x01\x04\0\x09sprite-op\x03\0\x10\x01r\x05\x07textures\x04\
+rect\x01\x02uv\x01\x0dtexture-widthv\x0etexture-heightv\x04\0\x0atexture-op\x03\0\
+\x12\x01kv\x01r\x07\x04texts\x01xv\x01yv\x05colory\x06shadow\x7f\x05align\x03\x09\
+max-width\x14\x04\0\x07text-op\x03\0\x15\x01r\x02\x04rect\x01\x05colory\x04\0\x07\
+fill-op\x03\0\x17\x01pv\x01r\x06\x06sprites\x04rect\x01\x09direction\x05\x05tick\
+sy\x06shrink\x7f\x05steps\x19\x04\0\x0bprogress-op\x03\0\x1a\x01r\x03\x06regiony\
+\x07hovered\x7f\x05county\x04\0\x08hover-op\x03\0\x1c\x01r\x02\x04rect\x01\x05li\
+nes\x0a\x04\0\x0atooltip-op\x03\0\x1e\x01r\x02\x06entitys\x04rect\x01\x04\0\x09e\
+ntity-op\x03\0\x20\x01r\x02\x05fieldy\x04rect\x01\x04\0\x08field-op\x03\0\"\x01q\
+\x0b\x04item\x01\x0c\0\x05cycle\x01\x0f\0\x06sprite\x01\x11\0\x07texture\x01\x13\
+\0\x04text\x01\x16\0\x04fill\x01\x18\0\x08progress\x01\x1b\0\x07tooltip\x01\x1f\0\
+\x06entity\x01!\0\x05field\x01#\0\x05hover\x01\x1d\0\x04\0\x02op\x03\0$\x01ky\x01\
+r\x04\x02idy\x04rect\x01\x06scroll\x7f\x05hover&\x04\0\x06region\x03\0'\x01m\x03\
+\x06always\x09over-item\x05modal\x04\0\x08key-when\x03\0)\x01r\x03\x03keys\x07co\
+ntrol\x7f\x04when*\x04\0\x0bkey-binding\x03\0+\x01p%\x01p(\x01p,\x01r\x05\x03ops\
+-\x07regions.\x04keys/\x05modal\x7f\x0ahides-menu\x7f\x04\0\x07content\x03\00\x01\
+@\x02\x05layer\x09\x07content1\x01\0\x04\0\x03set\x012\x01@\x01\x05layer\x09\x01\
+\0\x04\0\x05clear\x013\x03\0\x1amod-client:gui/panel@0.2.0\x05\x0f\x01B\x0b\x02\x03\
+\x02\x01\x03\x04\0\x0aitem-stack\x03\0\0\x01m\x04\x08survival\x08creative\x09adv\
+enture\x09spectator\x04\0\x09game-mode\x03\0\x02\x01p\x01\x01@\0\0\x04\x04\0\x04\
+main\x01\x05\x01@\0\0\x03\x04\0\x04mode\x01\x06\x01@\x01\x04names\0\x7f\x04\0\x0b\
+has-command\x01\x07\x03\0!mod-client:player/inventory@0.2.0\x05\x10\x01B\x15\x02\
+\x03\x02\x01\x03\x04\0\x0aitem-stack\x03\0\0\x01p\x01\x01r\x02\x04sloty\x06stack\
+s\x02\x04\0\x0aghost-slot\x03\0\x03\x01j\0\x01s\x01@\x03\x09containery\x06recipe\
+y\x03max\x7f\0\x05\x04\0\x0cplace-recipe\x01\x06\x01p\x04\x01@\x02\x09containery\
+\x05slots\x07\x01\0\x04\0\x05ghost\x01\x08\x01@\x02\x04sloty\x05stack\x01\0\x05\x04\
+\0\x0dcreative-slot\x01\x09\x01@\x01\x05stack\x01\0\x05\x04\0\x05carry\x01\x0a\x01\
+@\0\0\x05\x04\0\x0bopen-config\x01\x0b\x01@\x01\x07commands\0\x05\x04\0\x07comma\
+nd\x01\x0c\x01@\x01\x02ids\x01\0\x04\0\x05sound\x01\x0d\x03\0\x1fmod-client:play\
+er/actions@0.2.0\x05\x11\x01B\x13\x02\x03\x02\x01\x03\x04\0\x0aitem-stack\x03\0\0\
+\x01p\x01\x01r\x01\x06stacks\x02\x04\0\x0brecipe-slot\x03\0\x03\x01ks\x01p\x04\x01\
+o\x02yy\x01k\x07\x01o\x02sv\x01p\x09\x01ky\x01r\x07\x02id\x05\x0brecipe-types\x06\
+inputs\x06\x07outputs\x06\x05shape\x08\x06values\x0a\x07book-id\x0b\x04\0\x06rec\
+ipe\x03\0\x0c\x01@\0\0w\x04\0\x08revision\x01\x0e\x01p\x0d\x01@\0\0\x0f\x04\0\x03\
+all\x01\x10\x03\0!mod-client:recipes/registry@0.2.0\x05\x12\x01B\x14\x02\x03\x02\
+\x01\x03\x04\0\x0aitem-stack\x03\0\0\x01r\x05\x04item\x01\x0aburn-ticksy\x05spee\
+dv\x0ffast-burn-ticksy\x0afast-speedv\x04\0\x04fuel\x03\0\x02\x01r\x02\x04item\x01\
+\x06chancev\x04\0\x0bcompostable\x03\0\x04\x01p\x01\x01py\x01r\x05\x02ids\x04lef\
+t\x06\x05right\x06\x07outputs\x06\x05costs\x07\x04\0\x0bstation-use\x03\0\x08\x01\
+p\x03\x01@\0\0\x0a\x04\0\x05fuels\x01\x0b\x01p\x05\x01@\0\0\x0c\x04\0\x0ccompost\
+ables\x01\x0d\x01p\x09\x01@\0\0\x0e\x04\0\x05anvil\x01\x0f\x04\0\x0agrindstone\x01\
+\x0f\x03\0\"mod-client:recipes/item-uses@0.2.0\x05\x13\x01B\x09\x02\x03\x02\x01\x03\
+\x04\0\x0aitem-stack\x03\0\0\x01pv\x01ps\x01r\x07\x05blocks\x04item\x01\x09dimen\
+sions\x05min-yz\x05per-y\x02\x07only-in\x03\x07more-in\x03\x04\0\x03ore\x03\0\x04\
+\x01p\x05\x01@\0\0\x06\x04\0\x04ores\x01\x07\x03\00mod-client:world-generation/o\
+re-generation@0.2.0\x05\x14\x01B\x0f\x02\x03\x02\x01\x03\x04\0\x0aitem-stack\x03\
+\0\0\x01m\x03\x05block\x06entity\x05chest\x04\0\x0bsource-kind\x03\0\x02\x01q\x0b\
+\x0bplayer-kill\0\0\x0asilk-touch\0\0\x06shears\0\0\x07looting\0\0\x07fortune\0\0\
+\x0esmelts-on-fire\0\0\x04tool\0\0\x0bconditional\0\0\x09enchanted\0\0\x0brandom\
+-dyes\0\0\x0fsuspicious-stew\0\0\x04\0\x04note\x03\0\x04\x01p\x05\x01r\x05\x05st\
+ack\x01\x06chancev\x03minv\x03maxv\x05notes\x06\x04\0\x04drop\x03\0\x07\x01p\x08\
+\x01r\x04\x02ids\x04kind\x03\x06sources\x05drops\x09\x04\0\x05table\x03\0\x0a\x01\
+p\x0b\x01@\0\0\x0c\x04\0\x06tables\x01\x0d\x03\0!mod-client:loot/loot-tables@0.2\
+.0\x05\x15\x01B\x09\x02\x03\x02\x01\x03\x04\0\x0aitem-stack\x03\0\0\x01p\x01\x01\
+ps\x01r\x07\x0aprofessions\x05levely\x05wants\x02\x05gives\x01\x08max-usesy\x02x\
+py\x0evillager-types\x03\x04\0\x05offer\x03\0\x04\x01p\x05\x01@\0\0\x06\x04\0\x06\
+offers\x01\x07\x03\0\x1fmod-client:trading/trades@0.2.0\x05\x16\x02\x03\0\x08\x09\
+menu-info\x01B\x1a\x02\x03\x02\x01\x0a\x04\0\x04size\x03\0\0\x02\x03\x02\x01\x17\
+\x04\0\x09menu-info\x03\0\x02\x02\x03\x02\x01\x03\x04\0\x0aitem-stack\x03\0\x04\x01\
+n\x03\x05shift\x07control\x03alt\x04\0\x09modifiers\x03\0\x06\x01m\x03\x04left\x05\
+right\x06middle\x04\0\x0cmouse-button\x03\0\x08\x01k\x05\x01r\x06\x06regiony\x01\
+xv\x01yv\x06button\x09\x09modifiers\x07\x07hovered\x0a\x04\0\x05click\x03\0\x0b\x01\
+ky\x01r\x04\x06region\x0d\x01xv\x01yv\x06button\x09\x04\0\x07release\x03\0\x0e\x01\
+r\x05\x06regiony\x01xv\x01yv\x05linesv\x09modifiers\x07\x04\0\x06scroll\x03\0\x10\
+\x01r\x03\x03keys\x09modifiers\x07\x07hovered\x0a\x04\0\x03key\x03\0\x12\x01r\x03\
+\x05fieldy\x03keys\x09modifiers\x07\x04\0\x09field-key\x03\0\x14\x01r\x02\x05fie\
+ldy\x05values\x04\0\x0dfield-changed\x03\0\x16\x01q\x0e\x04menu\x01\x03\0\x0bmen\
+u-closed\0\0\x05click\x01\x0c\0\x07release\x01\x0f\0\x06scroll\x01\x11\0\x03key\x01\
+\x13\0\x06escape\0\0\x0dfield-changed\x01\x17\0\x09field-key\x01\x15\0\x04tick\0\
+\0\x07resized\x01\x01\0\x08language\0\0\x07recipes\0\0\x06config\0\0\x04\0\x05ev\
+ent\x03\0\x18\x03\0\x1emod-client:module/events@0.2.0\x05\x18\x04\0>mod-client:m\
+odule/module-with-all-of-its-exports-removed@0.2.0\x04\0\x0b,\x01\0&module-with-\
+all-of-its-exports-removed\x03\0\0\0G\x09producers\x01\x0cprocessed-by\x02\x0dwi\
+t-component\x070.262.0\x10wit-bindgen-rust\x060.63.0";
 #[inline(never)]
 #[doc(hidden)]
 pub fn __link_custom_section_describing_imports() {

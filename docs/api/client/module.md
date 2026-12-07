@@ -38,7 +38,7 @@ pumpkin_mod_client::register_module!(MyModule);
 | `menu-closed` | The menu closed |
 | `click(click)` | A press in one of the module's regions; carries the item under the mouse |
 | `release(release)` | The button of that click let go, wherever the mouse is (dragging) |
-| `scroll(scroll)` | The wheel over a region that takes it |
+| `scroll(scroll)` | The wheel over a region that takes it, with Shift, Control and Alt as held |
 | `key(key)` | A key the module bound (see [gui](gui.md#keys)) |
 | `escape` | Escape while a layer of the module is modal |
 | `field-changed`, `field-key` | A text field's value changed; Enter, Up or Down in it |

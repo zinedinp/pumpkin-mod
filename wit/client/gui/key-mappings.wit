@@ -1,0 +1,10 @@
+package mod-client:gui@0.2.0;
+
+/// The player's key mappings, as the controls screen binds them.
+interface key-mappings {
+    /// The key mapping `name` is bound to, as vanilla names keys
+    /// (`key.inventory` gives `key.keyboard.e`, `key.attack` gives
+    /// `key.mouse.left`); `key.keyboard.unknown` while unbound, none for a
+    /// mapping the client does not have.
+    bound-key: func(name: string) -> option<string>;
+}

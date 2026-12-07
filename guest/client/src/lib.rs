@@ -25,13 +25,13 @@ pub mod wit {
 
 pub use panel_builder::PanelBuilder;
 pub use wit::mod_client::config::config;
-pub use wit::mod_client::gui::{menu, panel, text, text_field, types};
+pub use wit::mod_client::gui::{key_mappings, menu, panel, text, text_field, types};
 pub use wit::mod_client::items::{catalog, icons, stack};
 pub use wit::mod_client::loot::loot_tables;
 pub use wit::mod_client::module::events;
 pub use wit::mod_client::mods::data;
 pub use wit::mod_client::player::{actions, inventory};
-pub use wit::mod_client::recipes::registry;
+pub use wit::mod_client::recipes::{item_uses, registry};
 pub use wit::mod_client::trading::trades;
 pub use wit::mod_client::world_generation::ore_generation;
 

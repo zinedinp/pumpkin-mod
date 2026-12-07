@@ -1,11 +1,11 @@
 //! Building a panel's content op by op.
 
 use crate::panel::{
-    Content, CycleOp, FieldOp, FillOp, ItemOp, KeyBinding, KeyWhen, Op, Region, SpriteOp, TextOp,
-    TextureOp, TooltipOp,
+    Content, CycleOp, FieldOp, FillOp, HoverOp, ItemOp, KeyBinding, KeyWhen, Op, ProgressOp, Region,
+    SpriteOp, TextOp, TextureOp, TooltipOp,
 };
 use crate::stack::ItemStack;
-use crate::types::{Align, Rect};
+use crate::types::{Align, Direction, Rect};
 
 /// Collects ops, regions and keys, then [`Self::build`]s the content.
 #[derive(Default)]
@@ -14,6 +14,7 @@ pub struct PanelBuilder {
     regions: Vec<Region>,
     keys: Vec<KeyBinding>,
     modal: bool,
+    hides_menu: bool,
 }
 
 /// A rect from `x, y, width, height`.
@@ -84,6 +85,29 @@ impl PanelBuilder {
         self.op(Op::Field(FieldOp { field, rect }))
     }
 
+    /// A sprite that fills smoothly over `ticks` from the side `direction` names.
+    pub fn progress(&mut self, sprite: &str, rect: Rect, direction: Direction, ticks: u32) -> &mut Self {
+        self.op(Op::Progress(ProgressOp {
+            sprite: sprite.to_owned(),
+            rect,
+            direction,
+            ticks,
+            shrink: false,
+            steps: Vec::new(),
+        }))
+    }
+
+    /// The ops `add` makes, drawn only while the mouse is over `region`
+    /// (`hovered`) or only while it is not.
+    pub fn hover(&mut self, region: u32, hovered: bool, add: impl FnOnce(&mut Self)) -> &mut Self {
+        let at = self.ops.len();
+        self.ops.push(Op::Hover(HoverOp { region, hovered, count: 0 }));
+        add(self);
+        let count = u32::try_from(self.ops.len() - at - 1).unwrap_or(u32::MAX);
+        self.ops[at] = Op::Hover(HoverOp { region, hovered, count });
+        self
+    }
+
     /// Clicks (and with `scroll` the wheel) inside `rect` come as `id`;
     /// a later region over the same spot wins.
     pub fn region(&mut self, id: u32, rect: Rect, scroll: bool) -> &mut Self {
@@ -108,6 +132,14 @@ impl PanelBuilder {
         self
     }
 
+    /// Modal, and in place of the open menu: Melon hides it and draws a
+    /// screen's background under the panel.
+    pub fn hides_menu(&mut self) -> &mut Self {
+        self.modal = true;
+        self.hides_menu = true;
+        self
+    }
+
     #[must_use]
     pub fn build(&mut self) -> Content {
         Content {
@@ -115,6 +147,7 @@ impl PanelBuilder {
             regions: std::mem::take(&mut self.regions),
             keys: std::mem::take(&mut self.keys),
             modal: std::mem::take(&mut self.modal),
+            hides_menu: std::mem::take(&mut self.hides_menu),
         }
     }
 }
