@@ -36,7 +36,7 @@ pub use wit::mod_client::trading::trades;
 pub use wit::mod_client::world_generation::ore_generation;
 
 /// A client module. Melon calls it on one thread, one call at a time.
-pub trait Module: 'static {
+pub trait Module: Send + 'static {
     /// Once, after loading.
     ///
     /// # Errors
@@ -49,19 +49,17 @@ pub trait Module: 'static {
 #[doc(hidden)]
 pub mod runtime {
     use super::{Module, events::Event};
-    use std::cell::RefCell;
+    use std::sync::{Mutex, PoisonError};
 
-    thread_local! {
-        static MODULE: RefCell<Option<Box<dyn Module>>> = const { RefCell::new(None) };
-    }
+    /// A static, not a `thread_local!`: on wasip3 each export call runs as a
+    /// task of its own, and thread-locals would start empty in every one.
+    static MODULE: Mutex<Option<Box<dyn Module>>> = Mutex::new(None);
 
     /// Makes the module with `make` on first use, then runs `f` on it.
     pub fn with<R>(make: fn() -> Box<dyn Module>, f: impl FnOnce(&mut dyn Module) -> R) -> R {
-        MODULE.with(|slot| {
-            let mut slot = slot.borrow_mut();
-            let module = slot.get_or_insert_with(make);
-            f(module.as_mut())
-        })
+        let mut slot = MODULE.lock().unwrap_or_else(PoisonError::into_inner);
+        let module = slot.get_or_insert_with(make);
+        f(module.as_mut())
     }
 
     pub fn init(make: fn() -> Box<dyn Module>) -> Result<(), String> {
