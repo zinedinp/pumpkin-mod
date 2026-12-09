@@ -1,7 +1,7 @@
 [package]
 name = "pumpkin-mod"
-version = "0.3.1+26.3-26.60"
-description = "Zip mods for Pumpkin/Melon: manifest, dependencies, rustc of source or prebuilt libs, C ABI intake."
+version = "0.4.0+26.3-26.70"
+description = "Zip mods for Pumpkin/Melon: manifest, dependencies, modules as WASM components or native WIT libraries, built from source or prebuilt."
 edition = "2024"
 rust-version = "1.100.1"
 license = "GPL-3.0"
@@ -9,7 +9,6 @@ license = "GPL-3.0"
 [dependencies]
 flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend"] }
 hex = { version = "0.4", default-features = false, features = ["std"] }
-libloading = { version = "0.9", default-features = false, features = ["std"] }
 pumpkin-data = { git = "https://github.com/zinedinp/Pumpkin", branch = "mod-zip", optional = true }
 semver = { version = "1.0.28", default-features = false, features = ["std", "serde"] }
 serde = { version = "1.0", default-features = false, features = ["derive", "std"] }
@@ -29,5 +28,5 @@ host = ["dep:pumpkin-data"]
 tempfile = { version = "3.27.0", default-features = false }
 wit-parser = { version = "0.264.0", default-features = false, features = ["std"] }
 # Makes the guest crates' bindings (tests/guest_bindings.rs); same version as their wit-bindgen.
-wit-bindgen-core = "0.63"
-wit-bindgen-rust = "0.63"
+wit-bindgen-core = "0.64"
+wit-bindgen-rust = "0.64"

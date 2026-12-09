@@ -1,8 +1,8 @@
 //! Building a panel's content op by op.
 
 use crate::panel::{
-    Content, CycleOp, FieldOp, FillOp, HoverOp, ItemOp, KeyBinding, KeyWhen, Op, ProgressOp, Region,
-    SpriteOp, TextOp, TextureOp, TooltipOp,
+    Content, CycleOp, FieldOp, FillOp, HoverOp, ItemOp, KeyBinding, KeyWhen, Op, ProgressOp,
+    Region, SpriteOp, TextOp, TextureOp, TooltipOp,
 };
 use crate::stack::ItemStack;
 use crate::types::{Align, Direction, Rect};
@@ -20,7 +20,12 @@ pub struct PanelBuilder {
 /// A rect from `x, y, width, height`.
 #[must_use]
 pub const fn rect(x: f32, y: f32, width: f32, height: f32) -> Rect {
-    Rect { x, y, width, height }
+    Rect {
+        x,
+        y,
+        width,
+        height,
+    }
 }
 
 impl PanelBuilder {
@@ -37,16 +42,39 @@ impl PanelBuilder {
 
     /// An item with its count and tooltip.
     pub fn item(&mut self, stack: ItemStack, x: f32, y: f32) -> &mut Self {
-        self.op(Op::Item(ItemOp { stack, x, y, decorations: true, tooltip: true, extra: Vec::new() }))
+        self.op(Op::Item(ItemOp {
+            stack,
+            x,
+            y,
+            decorations: true,
+            tooltip: true,
+            extra: Vec::new(),
+        }))
     }
 
     /// Items that take turns every second.
-    pub fn cycle(&mut self, stacks: Vec<ItemStack>, x: f32, y: f32, extra: Vec<String>) -> &mut Self {
-        self.op(Op::Cycle(CycleOp { stacks, x, y, period: 20, tooltip: true, extra }))
+    pub fn cycle(
+        &mut self,
+        stacks: Vec<ItemStack>,
+        x: f32,
+        y: f32,
+        extra: Vec<String>,
+    ) -> &mut Self {
+        self.op(Op::Cycle(CycleOp {
+            stacks,
+            x,
+            y,
+            period: 20,
+            tooltip: true,
+            extra,
+        }))
     }
 
     pub fn sprite(&mut self, sprite: &str, rect: Rect) -> &mut Self {
-        self.op(Op::Sprite(SpriteOp { sprite: sprite.to_owned(), rect }))
+        self.op(Op::Sprite(SpriteOp {
+            sprite: sprite.to_owned(),
+            rect,
+        }))
     }
 
     /// A part of a 256x256 texture.
@@ -86,7 +114,13 @@ impl PanelBuilder {
     }
 
     /// A sprite that fills smoothly over `ticks` from the side `direction` names.
-    pub fn progress(&mut self, sprite: &str, rect: Rect, direction: Direction, ticks: u32) -> &mut Self {
+    pub fn progress(
+        &mut self,
+        sprite: &str,
+        rect: Rect,
+        direction: Direction,
+        ticks: u32,
+    ) -> &mut Self {
         self.op(Op::Progress(ProgressOp {
             sprite: sprite.to_owned(),
             rect,
@@ -101,28 +135,56 @@ impl PanelBuilder {
     /// (`hovered`) or only while it is not.
     pub fn hover(&mut self, region: u32, hovered: bool, add: impl FnOnce(&mut Self)) -> &mut Self {
         let at = self.ops.len();
-        self.ops.push(Op::Hover(HoverOp { region, hovered, count: 0 }));
+        self.ops.push(Op::Hover(HoverOp {
+            region,
+            hovered,
+            count: 0,
+        }));
         add(self);
         let count = u32::try_from(self.ops.len() - at - 1).unwrap_or(u32::MAX);
-        self.ops[at] = Op::Hover(HoverOp { region, hovered, count });
+        self.ops[at] = Op::Hover(HoverOp {
+            region,
+            hovered,
+            count,
+        });
         self
     }
 
     /// Clicks (and with `scroll` the wheel) inside `rect` come as `id`;
     /// a later region over the same spot wins.
     pub fn region(&mut self, id: u32, rect: Rect, scroll: bool) -> &mut Self {
-        self.regions.push(Region { id, rect, scroll, hover: None });
+        self.regions.push(Region {
+            id,
+            rect,
+            scroll,
+            hover: None,
+        });
         self
     }
 
     /// [`Self::region`], filled with `color` (ARGB) while the mouse is over it.
-    pub fn highlighted_region(&mut self, id: u32, rect: Rect, scroll: bool, color: u32) -> &mut Self {
-        self.regions.push(Region { id, rect, scroll, hover: Some(color) });
+    pub fn highlighted_region(
+        &mut self,
+        id: u32,
+        rect: Rect,
+        scroll: bool,
+        color: u32,
+    ) -> &mut Self {
+        self.regions.push(Region {
+            id,
+            rect,
+            scroll,
+            hover: Some(color),
+        });
         self
     }
 
     pub fn key(&mut self, key: &str, control: bool, when: KeyWhen) -> &mut Self {
-        self.keys.push(KeyBinding { key: key.to_owned(), control, when });
+        self.keys.push(KeyBinding {
+            key: key.to_owned(),
+            control,
+            when,
+        });
         self
     }
 

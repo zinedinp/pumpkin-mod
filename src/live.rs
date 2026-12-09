@@ -1,4 +1,4 @@
-//! The config values of the running mods. Native libs, WASM modules and data
+//! The config values of the running mods. Modules (WASM or native) and data
 //! files read them here; a config screen that saves replaces them, so
 //! `apply = "instant"` options reach mod code at once.
 
@@ -19,9 +19,6 @@ struct Loaded {
 
 static LIVE: RwLock<BTreeMap<String, Loaded>> = RwLock::new(BTreeMap::new());
 
-/// Plugin file name (`<id>.<module>.wasm`) to the mod it came from.
-static PLUGINS: RwLock<BTreeMap<String, String>> = RwLock::new(BTreeMap::new());
-
 fn read() -> std::sync::RwLockReadGuard<'static, BTreeMap<String, Loaded>> {
     LIVE.read().unwrap_or_else(PoisonError::into_inner)
 }
@@ -34,7 +31,8 @@ fn write() -> std::sync::RwLockWriteGuard<'static, BTreeMap<String, Loaded>> {
 /// `game_dir/config/<id>.toml`. `None` for a mod without config; otherwise
 /// what did not fit, as [`ConfigSchema::read_values`] names it.
 pub fn load(game_dir: &Path, extracted: &Path) -> Option<(String, Vec<String>)> {
-    let manifest = Manifest::parse(&std::fs::read_to_string(extracted.join("melon-mod.toml")).ok()?).ok()?;
+    let manifest =
+        Manifest::parse(&std::fs::read_to_string(extracted.join("melon-mod.toml")).ok()?).ok()?;
     if !manifest.provides.config {
         return None;
     }
@@ -47,7 +45,13 @@ pub fn load(game_dir: &Path, extracted: &Path) -> Option<(String, Vec<String>)> 
         Err(e) => return Some((id, vec![e])),
     };
     let (values, problems) = schema.load(game_dir, &id);
-    write().insert(id.clone(), Loaded { dir: Some(extracted.to_path_buf()), values });
+    write().insert(
+        id.clone(),
+        Loaded {
+            dir: Some(extracted.to_path_buf()),
+            values,
+        },
+    );
     Some((id, problems))
 }
 
@@ -71,23 +75,6 @@ pub fn publish(id: &str, values: Values) {
             live.insert(id.to_owned(), Loaded { dir: None, values });
         }
     }
-}
-
-/// Notes that the plugin file `path` is a WASM module of mod `id`.
-pub fn register_plugin(path: &Path, id: &str) {
-    if let Some(name) = path.file_name() {
-        PLUGINS
-            .write()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(name.to_string_lossy().into_owned(), id.to_owned());
-    }
-}
-
-/// The mod whose WASM module the plugin file `path` is; `None` for a plain plugin.
-#[must_use]
-pub fn plugin_mod(path: &Path) -> Option<String> {
-    let name = path.file_name()?.to_string_lossy();
-    PLUGINS.read().unwrap_or_else(PoisonError::into_inner).get(name.as_ref()).cloned()
 }
 
 /// The value of option `key` of mod `id`.
@@ -120,7 +107,8 @@ pub fn to_json(value: &Value) -> serde_json::Value {
     match value {
         Value::Bool(b) => serde_json::Value::Bool(*b),
         Value::Int(i) => serde_json::Value::from(*i),
-        Value::Float(f) => serde_json::Number::from_f64(*f).map_or(serde_json::Value::Null, serde_json::Value::Number),
+        Value::Float(f) => serde_json::Number::from_f64(*f)
+            .map_or(serde_json::Value::Null, serde_json::Value::Number),
         Value::Text(s) => serde_json::Value::String(s.clone()),
         Value::List(items) => serde_json::Value::Array(items.iter().map(to_json).collect()),
     }
@@ -158,13 +146,19 @@ fn collect_refs(json: &serde_json::Value, refs: &mut Vec<String>) {
 /// Replaces every `{"$config": "<id>"}` in `json` with the value from `values`.
 pub fn resolve(json: &mut serde_json::Value, values: &Values) -> Result<(), String> {
     if let Some(key) = config_ref(json) {
-        let value = values.get(key).ok_or_else(|| format!("{CONFIG_REF}: no option '{key}'"))?;
+        let value = values
+            .get(key)
+            .ok_or_else(|| format!("{CONFIG_REF}: no option '{key}'"))?;
         *json = to_json(value);
         return Ok(());
     }
     match json {
-        serde_json::Value::Array(items) => items.iter_mut().try_for_each(|item| resolve(item, values)),
-        serde_json::Value::Object(map) => map.values_mut().try_for_each(|item| resolve(item, values)),
+        serde_json::Value::Array(items) => {
+            items.iter_mut().try_for_each(|item| resolve(item, values))
+        }
+        serde_json::Value::Object(map) => {
+            map.values_mut().try_for_each(|item| resolve(item, values))
+        }
         _ => Ok(()),
     }
 }
@@ -191,7 +185,10 @@ mod tests {
         Values::from([
             ("hardness".to_owned(), Value::Float(7.5)),
             ("glows".to_owned(), Value::Bool(true)),
-            ("tags".to_owned(), Value::List(vec![Value::Text("a".into()), Value::Text("b".into())])),
+            (
+                "tags".to_owned(),
+                Value::List(vec![Value::Text("a".into()), Value::Text("b".into())]),
+            ),
         ])
     }
 
@@ -243,9 +240,6 @@ mod tests {
         resolve_file(&file, &mut json).unwrap();
         assert_eq!(json, serde_json::json!({"n": 5}));
         publish("live_t", Values::from([("size".to_owned(), Value::Int(8))]));
-        register_plugin(Path::new("plugins/live_t.server.wasm"), "live_t");
-        assert_eq!(plugin_mod(Path::new("other/live_t.server.wasm")).as_deref(), Some("live_t"));
-        assert_eq!(plugin_mod(Path::new("plugins/plain.wasm")), None);
         assert_eq!(value("live_t", "size"), Some(Value::Int(8)));
         let mut json = serde_json::json!({"n": {"$config": "size"}});
         assert!(resolve_file(Path::new("elsewhere/b.json"), &mut json).is_err());

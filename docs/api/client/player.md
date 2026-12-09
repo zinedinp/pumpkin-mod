@@ -1,6 +1,6 @@
 # Client: player
 
-[`wit/client/player/player.wit`](../../../wit/client/player/player.wit) · server counterpart: the plugin API's `player`
+[`wit/client/deps/player/player.wit`](../../../wit/client/deps/player/player.wit) · server counterpart: the plugin API's `player`
 
 ## inventory
 

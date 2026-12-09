@@ -1,13 +1,33 @@
 //! The guest side of the zip-mod server API (`wit/server`).
 //!
-//! Everything a Pumpkin plugin can do is the plugin API, forwarded as is
-//! ([`plugin`], and the common items at the top level): see
-//! `pumpkin-plugin-api-v0_2` for those. This crate adds what belongs to the
-//! mod: [`config`] and, with the `look` feature, [`look`].
+//! A server module implements [`Module`] and exports it with
+//! [`register_module!`]; Pumpkin's mod host then calls it once per server
+//! tick. It reads its mod's [`config`] and, with the feature `look`, adds
+//! look panel lines ([`look`]).
+//!
+//! With the feature `plugin`, the module may use the Pumpkin plugin API as
+//! well ([`plugin`]: events, commands, the world): implement
+//! `plugin::Plugin` and call `plugin::register_plugin!` beside
+//! [`register_module!`]. The mod host runs it; it is no entry of the
+//! server's plugin list.
+//!
+//! ```rust,ignore
+//! #[derive(Default)]
+//! struct Machines { ticks: u64 }
+//!
+//! impl pumpkin_mod_server::Module for Machines {
+//!     fn tick(&mut self, _tick: u64) { self.ticks += 1; }
+//! }
+//!
+//! pumpkin_mod_server::register_module!(Machines);
+//! ```
+//!
+//! The same crate builds as a WASM component (`wasm32-wasip3`) or as a
+//! native library (`[provides.native]`), against the same WIT.
 
 /// The Pumpkin plugin API (`pumpkin:plugin@0.2.0`), forwarded.
+#[cfg(feature = "plugin")]
 pub use pumpkin_plugin_api_v0_2 as plugin;
-pub use pumpkin_plugin_api_v0_2::*;
 
 /// The generated bindings of `wit/server` (world `module`).
 /// GENERATED ahead by pumpkin-mod's `tests/guest_bindings.rs`; not linted.
@@ -16,7 +36,7 @@ pub mod wit {
     include!("generated/module.rs");
 }
 
-/// The mod's config values (`wit/server/config`).
+/// The mod's config values (`wit/server/deps/config`).
 ///
 /// Client counterpart: `pumpkin_mod_client::config`.
 pub mod config {
@@ -25,3 +45,76 @@ pub mod config {
 
 #[cfg(feature = "look")]
 pub mod look;
+
+// With `plugin`, `plugin::register_plugin!` exports these.
+#[cfg(all(not(target_family = "wasm"), not(feature = "plugin")))]
+mod native;
+
+/// A server module. The mod host calls it one call at a time.
+pub trait Module: Send + 'static {
+    /// Once, after the server loaded its plugins and before the first tick.
+    ///
+    /// # Errors
+    /// Why the module can't run; the host then turns it off.
+    fn init(&mut self) -> Result<(), String> {
+        Ok(())
+    }
+
+    /// Once per server tick, 20 times a second; `tick` counts from 0. The
+    /// server does not wait for it: while a call is still running, later
+    /// ticks are skipped, so `tick` can jump. Walk your machines here, in
+    /// one call.
+    fn tick(&mut self, tick: u64) {
+        let _ = tick;
+    }
+
+    /// Once, when the server stops.
+    fn shutdown(&mut self) {}
+}
+
+#[doc(hidden)]
+pub mod runtime {
+    use super::Module;
+    use std::sync::{Mutex, PoisonError};
+
+    /// A static, not a `thread_local!`: on wasip3 each export call runs as a
+    /// task of its own, and a native host may call from several threads.
+    static MODULE: Mutex<Option<Box<dyn Module>>> = Mutex::new(None);
+
+    /// Makes the module with `make` on first use, then runs `f` on it.
+    pub fn with<R>(make: fn() -> Box<dyn Module>, f: impl FnOnce(&mut dyn Module) -> R) -> R {
+        let mut slot = MODULE.lock().unwrap_or_else(PoisonError::into_inner);
+        let module = slot.get_or_insert_with(make);
+        f(module.as_mut())
+    }
+}
+
+/// Exports `$module` (a [`Module`] with `Default`) as the module's lifecycle.
+#[macro_export]
+macro_rules! register_module {
+    ($module:ty) => {
+        const _: () = {
+            struct ServerModule;
+
+            fn make() -> ::std::boxed::Box<dyn $crate::Module> {
+                ::std::boxed::Box::new(<$module as ::core::default::Default>::default())
+            }
+
+            impl $crate::wit::exports::mod_server::module::lifecycle::Guest for ServerModule {
+                async fn init() -> ::core::result::Result<(), ::std::string::String> {
+                    $crate::runtime::with(make, $crate::Module::init)
+                }
+
+                fn tick(tick: u64) {
+                    $crate::runtime::with(make, |module| module.tick(tick));
+                }
+
+                async fn shutdown() {
+                    $crate::runtime::with(make, $crate::Module::shutdown);
+                }
+            }
+
+    $crate::wit::export!(ServerModule with_types_in $crate::wit);
+        };
+    };
+}

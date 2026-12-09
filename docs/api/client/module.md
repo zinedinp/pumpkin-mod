@@ -1,6 +1,6 @@
 # Client: module
 
-[`wit/client/module/module.wit`](../../../wit/client/module/module.wit) · server counterpart: [module](../server/module.md)
+[`wit/client/module.wit`](../../../wit/client/module.wit) · server counterpart: [module](../server/module.md)
 
 A client module exports `lifecycle`:
 

@@ -1,87 +1,142 @@
 //! The mod API's WIT (`wit/`), for hosts that keep a generated copy and
-//! check it against this one. Packages come in dependency order: each uses
-//! only packages before it.
+//! check it against this one. Each side is one folder in the usual WIT
+//! layout: its package at the top, the packages it uses in `deps/`, so
+//! bindgen tools take the folder as is.
 
-/// The packages of one side, in dependency order.
-pub const CLIENT_PACKAGES: &[&str] = &["config", "mods", "items", "gui", "player", "recipes", "world-generation", "loot", "trading", "module"];
-/// See [`CLIENT_PACKAGES`].
-pub const SERVER_PACKAGES: &[&str] = &["config", "look", "module"];
-
-/// `(path under wit/, text)` of every client file, by package order.
+/// `(path under wit/, text)` of every client file.
 pub const CLIENT: &[(&str, &str)] = &[
-    ("client/config/config.wit", include_str!("../wit/client/config/config.wit")),
-    ("client/mods/mods.wit", include_str!("../wit/client/mods/mods.wit")),
-    ("client/items/items.wit", include_str!("../wit/client/items/items.wit")),
-    ("client/gui/key-mappings.wit", include_str!("../wit/client/gui/key-mappings.wit")),
-    ("client/gui/menu.wit", include_str!("../wit/client/gui/menu.wit")),
-    ("client/gui/panel.wit", include_str!("../wit/client/gui/panel.wit")),
-    ("client/gui/text-field.wit", include_str!("../wit/client/gui/text-field.wit")),
-    ("client/gui/text.wit", include_str!("../wit/client/gui/text.wit")),
-    ("client/gui/types.wit", include_str!("../wit/client/gui/types.wit")),
-    ("client/player/player.wit", include_str!("../wit/client/player/player.wit")),
-    ("client/recipes/recipes.wit", include_str!("../wit/client/recipes/recipes.wit")),
-    ("client/world-generation/ore-generation.wit", include_str!("../wit/client/world-generation/ore-generation.wit")),
-    ("client/loot/loot.wit", include_str!("../wit/client/loot/loot.wit")),
-    ("client/trading/trading.wit", include_str!("../wit/client/trading/trading.wit")),
-    ("client/module/module.wit", include_str!("../wit/client/module/module.wit")),
+    (
+        "client/module.wit",
+        include_str!("../wit/client/module.wit"),
+    ),
+    (
+        "client/deps/config/config.wit",
+        include_str!("../wit/client/deps/config/config.wit"),
+    ),
+    (
+        "client/deps/mods/mods.wit",
+        include_str!("../wit/client/deps/mods/mods.wit"),
+    ),
+    (
+        "client/deps/items/items.wit",
+        include_str!("../wit/client/deps/items/items.wit"),
+    ),
+    (
+        "client/deps/gui/key-mappings.wit",
+        include_str!("../wit/client/deps/gui/key-mappings.wit"),
+    ),
+    (
+        "client/deps/gui/menu.wit",
+        include_str!("../wit/client/deps/gui/menu.wit"),
+    ),
+    (
+        "client/deps/gui/panel.wit",
+        include_str!("../wit/client/deps/gui/panel.wit"),
+    ),
+    (
+        "client/deps/gui/text-field.wit",
+        include_str!("../wit/client/deps/gui/text-field.wit"),
+    ),
+    (
+        "client/deps/gui/text.wit",
+        include_str!("../wit/client/deps/gui/text.wit"),
+    ),
+    (
+        "client/deps/gui/types.wit",
+        include_str!("../wit/client/deps/gui/types.wit"),
+    ),
+    (
+        "client/deps/player/player.wit",
+        include_str!("../wit/client/deps/player/player.wit"),
+    ),
+    (
+        "client/deps/recipes/recipes.wit",
+        include_str!("../wit/client/deps/recipes/recipes.wit"),
+    ),
+    (
+        "client/deps/world-generation/ore-generation.wit",
+        include_str!("../wit/client/deps/world-generation/ore-generation.wit"),
+    ),
+    (
+        "client/deps/loot/loot.wit",
+        include_str!("../wit/client/deps/loot/loot.wit"),
+    ),
+    (
+        "client/deps/trading/trading.wit",
+        include_str!("../wit/client/deps/trading/trading.wit"),
+    ),
 ];
 
-/// `(path under wit/, text)` of every server file, by package order.
+/// `(path under wit/, text)` of every server file.
 pub const SERVER: &[(&str, &str)] = &[
-    ("server/config/config.wit", include_str!("../wit/server/config/config.wit")),
-    ("server/look/look.wit", include_str!("../wit/server/look/look.wit")),
-    ("server/module/module.wit", include_str!("../wit/server/module/module.wit")),
+    (
+        "server/module.wit",
+        include_str!("../wit/server/module.wit"),
+    ),
+    (
+        "server/deps/config/config.wit",
+        include_str!("../wit/server/deps/config/config.wit"),
+    ),
+    (
+        "server/deps/look/look.wit",
+        include_str!("../wit/server/deps/look/look.wit"),
+    ),
 ];
+
+/// The package of the client folder's top (`mod-client:module`) and its worlds.
+pub const CLIENT_WORLDS: (&str, &[&str]) = ("mod-client:module", &["module"]);
+/// The package of the server folder's top (`mod-server:module`) and its worlds.
+pub const SERVER_WORLDS: (&str, &[&str]) = ("mod-server:module", &["module", "look-provider"]);
 
 #[cfg(test)]
 mod tests {
-    use super::{CLIENT, CLIENT_PACKAGES, SERVER, SERVER_PACKAGES};
+    use super::{CLIENT, CLIENT_WORLDS, SERVER, SERVER_WORLDS};
     use std::path::Path;
 
-    /// Resolves every package of a side in order, as the hosts' bindgen does.
-    fn resolve(side: &str, packages: &[&str]) -> wit_parser::Resolve {
+    /// Resolves a side's folder as the hosts' bindgen does.
+    fn resolve(side: &str, (package, worlds): (&str, &[&str])) {
         let mut resolve = wit_parser::Resolve::default();
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("wit").join(side);
-        for package in packages {
-            if let Err(e) = resolve.push_dir(root.join(package)) {
-                panic!("{side}/{package}: {e:?}");
-            }
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("wit").join(side);
+        let (id, _) = resolve
+            .push_dir(&dir)
+            .unwrap_or_else(|e| panic!("{side}: {e:?}"));
+        let top = &resolve.packages[id].name;
+        assert_eq!(format!("{}:{}", top.namespace, top.name), package);
+        for world in worlds {
+            resolve.select_world(&[id], Some(world)).expect(world);
         }
-        resolve
     }
 
     #[test]
-    fn client_packages_resolve() {
-        let resolve = resolve("client", CLIENT_PACKAGES);
-        let module = resolve
-            .packages
-            .iter()
-            .find(|(_, p)| p.name.namespace == "mod-client" && p.name.name == "module")
-            .map(|(id, _)| id)
-            .expect("module package");
-        resolve.select_world(&[module], Some("module")).expect("world");
+    fn client_folder_resolves() {
+        resolve("client", CLIENT_WORLDS);
     }
 
     #[test]
-    fn server_packages_resolve() {
-        let resolve = resolve("server", SERVER_PACKAGES);
-        let module = resolve
-            .packages
-            .iter()
-            .find(|(_, p)| p.name.namespace == "mod-server" && p.name.name == "module")
-            .map(|(id, _)| id)
-            .expect("module package");
-        for world in ["module", "look-provider"] {
-            resolve.select_world(&[module], Some(world)).expect(world);
-        }
+    fn server_folder_resolves() {
+        resolve("server", SERVER_WORLDS);
     }
 
     #[test]
     fn constants_list_every_file() {
         for (side, list) in [("client", CLIENT), ("server", SERVER)] {
             let mut on_disk = Vec::new();
-            collect(&Path::new(env!("CARGO_MANIFEST_DIR")).join("wit").join(side), &mut on_disk);
-            assert_eq!(on_disk.len(), list.len(), "{side}: a .wit file is missing from the list");
+            collect(
+                &Path::new(env!("CARGO_MANIFEST_DIR")).join("wit").join(side),
+                &mut on_disk,
+            );
+            assert_eq!(
+                on_disk.len(),
+                list.len(),
+                "{side}: a .wit file is missing from the list"
+            );
+            for path in on_disk {
+                let rel = path
+                    .strip_prefix(Path::new(env!("CARGO_MANIFEST_DIR")).join("wit"))
+                    .unwrap();
+                let rel = rel.to_string_lossy().replace('\\', "/");
+                assert!(list.iter().any(|(p, _)| *p == rel), "{rel} is not listed");
+            }
         }
     }
 

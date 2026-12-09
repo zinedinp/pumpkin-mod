@@ -1,6 +1,6 @@
 # Client: gui
 
-[`wit/client/gui/`](../../../wit/client/gui) · server counterparts: container menus and dialogs ([GUIs](../../gui.md))
+[`wit/client/deps/gui/`](../../../wit/client/deps/gui) · server counterparts: container menus and dialogs ([GUIs](../../gui.md))
 
 ## panel
 

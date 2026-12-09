@@ -59,7 +59,9 @@ impl InstalledMod {
             return None;
         }
         let Some(bytes) = self.read(CONFIG_SCHEMA) else {
-            return Some(Err(ConfigError::Invalid(vec!["missing from the zip".into()])));
+            return Some(Err(ConfigError::Invalid(vec![
+                "missing from the zip".into(),
+            ])));
         };
         Some(ConfigSchema::parse(&String::from_utf8_lossy(&bytes)))
     }
@@ -125,7 +127,10 @@ kind = "original"
                 ("config.toml", schema),
             ],
         );
-        zip(&dir.path().join("mods/broken.zip"), &[("readme.txt", b"no manifest")]);
+        zip(
+            &dir.path().join("mods/broken.zip"),
+            &[("readme.txt", b"no manifest")],
+        );
 
         let mods = installed_mods(dir.path());
         assert_eq!(mods.len(), 2);

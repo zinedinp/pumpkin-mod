@@ -108,7 +108,11 @@ impl Value {
             Self::Int(i) => i.to_string(),
             Self::Float(f) => float_text(*f),
             Self::Text(s) => s.clone(),
-            Self::List(items) => items.iter().map(Self::to_text).collect::<Vec<_>>().join(", "),
+            Self::List(items) => items
+                .iter()
+                .map(Self::to_text)
+                .collect::<Vec<_>>()
+                .join(", "),
         }
     }
 
@@ -122,7 +126,9 @@ impl Value {
         match kind {
             Kind::Int { .. } => text.parse().ok().map(Self::Int),
             Kind::Float { .. } => float(text).map(Self::Float),
-            Kind::Text { .. } | Kind::Color { .. } | Kind::Key { .. } => Some(Self::Text(text.to_owned())),
+            Kind::Text { .. } | Kind::Color { .. } | Kind::Key { .. } => {
+                Some(Self::Text(text.to_owned()))
+            }
             Kind::List { entry, .. } => text
                 .split(',')
                 .map(str::trim)
@@ -143,7 +149,11 @@ impl Value {
 fn float_text(f: f64) -> String {
     let text = format!("{f:.3}");
     let text = text.trim_end_matches('0').trim_end_matches('.');
-    if text == "-0" { "0".to_owned() } else { text.to_owned() }
+    if text == "-0" {
+        "0".to_owned()
+    } else {
+        text.to_owned()
+    }
 }
 
 /// An option's type and what goes with it.
@@ -182,7 +192,9 @@ pub enum Kind {
         alpha: bool,
     },
     /// A key binding, as vanilla names keys (`key.keyboard.g`).
-    Key { default: String },
+    Key {
+        default: String,
+    },
     List {
         entry: ListEntry,
         default: Vec<Value>,
@@ -372,7 +384,10 @@ impl RawOption {
         };
         for field in self.set_fields() {
             if !allowed.contains(&field) {
-                issues.push(format!("{at}: `{field}` does not go with type {}", self.kind));
+                issues.push(format!(
+                    "{at}: `{field}` does not go with type {}",
+                    self.kind
+                ));
             }
         }
         let kind = self.kind(&at, issues)?;
@@ -485,7 +500,10 @@ impl RawOption {
                     Some(toml::Value::String(s)) => s.clone(),
                     Some(_) => return bad("default must be text".into()),
                 };
-                if self.max_length.is_some_and(|m| default.chars().count() > m as usize) {
+                if self
+                    .max_length
+                    .is_some_and(|m| default.chars().count() > m as usize)
+                {
                     return bad("default is longer than max_length".into());
                 }
                 Kind::Text {
@@ -604,9 +622,7 @@ fn is_color(s: &str, alpha: bool) -> bool {
 fn is_key(s: &str) -> bool {
     s.strip_prefix("key.")
         .and_then(|rest| rest.split_once('.'))
-        .is_some_and(|(device, name)| {
-            matches!(device, "keyboard" | "mouse") && !name.is_empty()
-        })
+        .is_some_and(|(device, name)| matches!(device, "keyboard" | "mouse") && !name.is_empty())
 }
 
 /// 1-64 of `a-z0-9_-`, as mod ids.
@@ -699,7 +715,9 @@ impl ConfigSchema {
         let raw: RawSchema = toml::from_str(text)?;
         let mut issues = Vec::new();
         let options = |raw: Vec<RawOption>, issues: &mut Vec<String>| -> Vec<OptionSpec> {
-            raw.into_iter().filter_map(|o| o.into_spec(issues)).collect()
+            raw.into_iter()
+                .filter_map(|o| o.into_spec(issues))
+                .collect()
         };
         let categories: Vec<Category> = raw
             .category
@@ -759,16 +777,25 @@ impl ConfigSchema {
                     .option(other)
                     .is_some_and(|o| matches!(o.kind, Kind::Bool { .. }));
                 if !is_bool {
-                    issues.push(format!("option {}: enabled_if `{other}` is no bool option", option.id));
+                    issues.push(format!(
+                        "option {}: enabled_if `{other}` is no bool option",
+                        option.id
+                    ));
                 }
             }
             if let Some(image) = &option.image
                 && !image.ends_with(".png")
             {
-                issues.push(format!("option {}: image must be a .png in the zip", option.id));
+                issues.push(format!(
+                    "option {}: image must be a .png in the zip",
+                    option.id
+                ));
             }
             if matches!(option.kind, Kind::Key { .. }) && option.side.on_server() {
-                issues.push(format!("option {}: a key is client-only (side = \"client\")", option.id));
+                issues.push(format!(
+                    "option {}: a key is client-only (side = \"client\")",
+                    option.id
+                ));
             }
         }
     }
@@ -869,7 +896,10 @@ mod tests {
             max_entries: None,
         };
         let numbers = Value::from_text(&list, "1, 2,3").unwrap();
-        assert_eq!(numbers, Value::List(vec![Value::Int(1), Value::Int(2), Value::Int(3)]));
+        assert_eq!(
+            numbers,
+            Value::List(vec![Value::Int(1), Value::Int(2), Value::Int(3)])
+        );
         assert_eq!(numbers.to_text(), "1, 2, 3");
         assert_eq!(Value::from_text(&list, "1, x"), None);
         let float = Kind::Float {
@@ -970,11 +1000,21 @@ name = "config.hello.note"
         assert_eq!(d["glow"], Value::Int(0));
         assert_eq!(d["mode"], Value::Text("calm".into()));
         assert_eq!(d["tint"], Value::Text("#ff8800".into()));
-        assert_eq!(d["blocked"], Value::List(vec![Value::Text("minecraft:stone".into())]));
+        assert_eq!(
+            d["blocked"],
+            Value::List(vec![Value::Text("minecraft:stone".into())])
+        );
         assert!(!d.contains_key("note"), "a label has no value");
         let hardness = s.option("hardness").unwrap();
-        assert_eq!((hardness.side, hardness.apply), (Side::Server, Apply::World));
-        assert_eq!(s.option("enabled").unwrap().name, "enabled", "the id stands in for a name");
+        assert_eq!(
+            (hardness.side, hardness.apply),
+            (Side::Server, Apply::World)
+        );
+        assert_eq!(
+            s.option("enabled").unwrap().name,
+            "enabled",
+            "the id stands in for a name"
+        );
     }
 
     #[test]
@@ -992,7 +1032,8 @@ name = "config.hello.note"
         assert_eq!(glow.check_value(&Value::Int(15)), Ok(Value::Int(15)));
         assert!(glow.check_value(&Value::Int(16)).is_err());
 
-        let (read, problems) = s.read_values("glow = 99\nmode = \"silent\"\nextra = 1\nhardness = 2\n");
+        let (read, problems) =
+            s.read_values("glow = 99\nmode = \"silent\"\nextra = 1\nhardness = 2\n");
         assert_eq!(read["glow"], Value::Int(0));
         assert_eq!(read["mode"], Value::Text("calm".into()));
         assert_eq!(read["hardness"], Value::Float(2.0));
@@ -1016,30 +1057,53 @@ name = "config.hello.note"
     #[test]
     fn each_rule_is_checked() {
         let option = |body: &str| {
-            format!("[[category]]\nid = \"c\"\nname = \"c\"\n[[category.option]]\nid = \"o\"\n{body}\n")
+            format!(
+                "[[category]]\nid = \"c\"\nname = \"c\"\n[[category.option]]\nid = \"o\"\n{body}\n"
+            )
         };
         for (body, issue) in [
             ("type = \"number\"", "not one of"),
             ("type = \"bool\"\nmin = 1", "does not go with"),
             ("type = \"bool\"\ndefault = 1", "true or false"),
             ("type = \"int\"\nmin = 0", "min and max"),
-            ("type = \"int\"\nmin = 0\nmax = 5\ndefault = 9", "min <= default"),
-            ("type = \"float\"\nmin = 0\nmax = 1\ncontrol = \"dropdown\"", "control"),
+            (
+                "type = \"int\"\nmin = 0\nmax = 5\ndefault = 9",
+                "min <= default",
+            ),
+            (
+                "type = \"float\"\nmin = 0\nmax = 1\ncontrol = \"dropdown\"",
+                "control",
+            ),
             ("type = \"choice\"", "needs values"),
-            ("type = \"choice\"\nvalues = [\"a\"]\ndefault = \"b\"", "one of values"),
+            (
+                "type = \"choice\"\nvalues = [\"a\"]\ndefault = \"b\"",
+                "one of values",
+            ),
             ("type = \"color\"\ndefault = \"#fff\"", "#rrggbb"),
             ("type = \"key\"\ndefault = \"g\"", "key.keyboard"),
             ("type = \"key\"", "client-only"),
             ("type = \"list\"", "needs entry"),
-            ("type = \"list\"\nentry = \"int\"\ndefault = [\"x\"]", "non-Int"),
-            ("type = \"text\"\nmax_length = 2\ndefault = \"long\"", "max_length"),
+            (
+                "type = \"list\"\nentry = \"int\"\ndefault = [\"x\"]",
+                "non-Int",
+            ),
+            (
+                "type = \"text\"\nmax_length = 2\ndefault = \"long\"",
+                "max_length",
+            ),
             ("type = \"bool\"\nenabled_if = \"x\"", "no bool option"),
             ("type = \"bool\"\nimage = \"a.jpg\"", ".png"),
         ] {
             let issues = invalid(&option(body));
-            assert!(issues.iter().any(|i| i.contains(issue)), "{body}: {issues:?}");
+            assert!(
+                issues.iter().any(|i| i.contains(issue)),
+                "{body}: {issues:?}"
+            );
         }
-        let twice = format!("{}[[category.option]]\nid = \"o\"\ntype = \"label\"\n", option("type = \"label\""));
+        let twice = format!(
+            "{}[[category.option]]\nid = \"o\"\ntype = \"label\"\n",
+            option("type = \"label\"")
+        );
         assert!(invalid(&twice).iter().any(|i| i.contains("twice")));
         assert!(matches!(
             ConfigSchema::parse("[[category]]\nid = \"c\"\nname = \"c\"\ncolour = 1\n"),

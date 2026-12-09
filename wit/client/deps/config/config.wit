@@ -3,7 +3,7 @@ package mod-client:config@0.2.0;
 /// The config values of the zip mod a client module belongs to. Read live:
 /// the config screen changes them at once, and so does `set`.
 ///
-/// Server counterpart: `wit/server/config/config.wit` (read only).
+/// Server counterpart: `wit/server/deps/config/config.wit` (read only).
 interface config {
     /// An option's value. Choices, colours (`#rrggbb`) and keys are text.
     variant value {

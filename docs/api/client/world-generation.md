@@ -1,6 +1,6 @@
 # Client: world-generation
 
-[`wit/client/world-generation/ore-generation.wit`](../../../wit/client/world-generation/ore-generation.wit) · server counterpart: planned, with the server's datapacks
+[`wit/client/deps/world-generation/ore-generation.wit`](../../../wit/client/deps/world-generation/ore-generation.wit) · server counterpart: planned, with the server's datapacks
 
 `ore-generation.ores()` tells where ores generate, worked out from the placed features: per ore and dimension the expected blocks per chunk at each y, and the biomes it is limited to or more common in.
 

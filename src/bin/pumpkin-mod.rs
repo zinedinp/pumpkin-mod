@@ -9,13 +9,15 @@ const HELP: &str = "\
 pumpkin-mod: zip mods for Melon and Pumpkin
 
 usage:
-  pumpkin-mod new <id> [--client] [--server] [--dir <repo>]
+  pumpkin-mod new <id> [--client] [--server] [--native] [--plugin] [--dir <repo>]
       a new mod in <repo> (default ./<id>): melon-mod.toml and, when asked,
-      a client and a server module that build and do nothing yet
+      a client and a server module that build and do nothing yet.
+      --native runs the modules as native libraries instead of WASM;
+      --plugin lets the server module use the Pumpkin plugin API too
   pumpkin-mod check [<dir>]
       checks the mod as packing would, without building
   pumpkin-mod pack [<dir>] [--targets <list>] [--out <zip>] [--linked]
-      builds the modules and native targets, checks, zips (default
+      builds the WASM modules and the native ones per target, checks, zips (default
       dist/<id>.zip beside the mod folder). --linked packs a linked mod
       anyway, for a local test only: its source then builds only here
   pumpkin-mod link <pumpkin-mod checkout> [--pumpkin <Pumpkin checkout>] [<dir>]
@@ -28,7 +30,7 @@ Default: the current folder.
 
 targets: host, linux-x64, linux-arm64, windows-x64, macos-arm64, macos-x64,
          wasm, or a rustc triple. Default: those melon-mod.toml lists
-         ([provides.native] prebuilt, and wasm when it has [provides.wasm]).
+         ([provides.native] prebuilt, and wasm when it has WASM modules).
 Needs rustc 1.100.1 and `rustup target add` for each triple.";
 
 fn main() -> ExitCode {
@@ -116,29 +118,46 @@ impl Args {
     }
 
     fn option(&self, name: &str) -> Option<&str> {
-        self.options.iter().find(|(n, _)| n == name).map(|(_, v)| v.as_str())
+        self.options
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, v)| v.as_str())
     }
 
     /// The mod folder: the `index`th positional, else the current folder.
     fn mod_dir(&self, index: usize) -> Result<PathBuf, Failure> {
         if self.positional.len() > index + 1 {
-            return Err(Failure::Usage(format!("unexpected `{}`", self.positional[index + 1])));
+            return Err(Failure::Usage(format!(
+                "unexpected `{}`",
+                self.positional[index + 1]
+            )));
         }
-        let start = self.positional.get(index).map_or_else(|| PathBuf::from("."), PathBuf::from);
+        let start = self
+            .positional
+            .get(index)
+            .map_or_else(|| PathBuf::from("."), PathBuf::from);
         Ok(sdk::find_mod_dir(&start)?)
     }
 }
 
 fn run_new(args: &[String]) -> Result<(), Failure> {
-    let args = Args::parse(args, &["--client", "--server"], &["--dir"])?;
+    let args = Args::parse(
+        args,
+        &["--client", "--server", "--native", "--plugin"],
+        &["--dir"],
+    )?;
     let [id] = args.positional.as_slice() else {
         return Err(Failure::Usage("new needs exactly one id".into()));
     };
-    let repo = args.option("--dir").map_or_else(|| PathBuf::from(id), PathBuf::from);
+    let repo = args
+        .option("--dir")
+        .map_or_else(|| PathBuf::from(id), PathBuf::from);
     let mod_new = new::NewMod {
         id,
         client: args.flag("--client"),
         server: args.flag("--server"),
+        native: args.flag("--native"),
+        plugin: args.flag("--plugin"),
     };
     new::write(&repo, mod_new)?;
     println!("made {} in {}", id, repo.display());
@@ -156,9 +175,8 @@ fn run_check(args: &[String]) -> Result<(), Failure> {
         let cargo = std::fs::read_to_string(module.dir.join("Cargo.toml")).unwrap_or_default();
         if link::has_local_patch(&cargo) {
             issues.push(format!(
-                "wasm/{}/{}: patched to a local checkout (`pumpkin-mod unlink` before packing)",
-                module.side.name(),
-                module.name
+                "{}: patched to a local checkout (`pumpkin-mod unlink` before packing)",
+                module.shown()
             ));
         }
     }
@@ -166,7 +184,11 @@ fn run_check(args: &[String]) -> Result<(), Failure> {
         println!("{} {}: ok", manifest.id(), manifest.info.version);
         Ok(())
     } else {
-        Err(Failure::Failed(format!("{}:\n  {}", dir.display(), issues.join("\n  "))))
+        Err(Failure::Failed(format!(
+            "{}:\n  {}",
+            dir.display(),
+            issues.join("\n  ")
+        )))
     }
 }
 
@@ -178,10 +200,11 @@ fn run_pack(args: &[String]) -> Result<(), Failure> {
         let patched: Vec<String> = sdk::module_crates(&dir, &manifest)
             .into_iter()
             .filter(|module| {
-                let cargo = std::fs::read_to_string(module.dir.join("Cargo.toml")).unwrap_or_default();
+                let cargo =
+                    std::fs::read_to_string(module.dir.join("Cargo.toml")).unwrap_or_default();
                 link::has_local_patch(&cargo)
             })
-            .map(|module| format!("wasm/{}/{}", module.side.name(), module.name))
+            .map(|module| module.shown())
             .collect();
         if !patched.is_empty() {
             return Err(Failure::Failed(format!(
@@ -194,7 +217,9 @@ fn run_pack(args: &[String]) -> Result<(), Failure> {
         None => pumpkin_mod::default_targets(&manifest),
         Some(list) => resolve_targets(list)?,
     };
-    let out = args.option("--out").map_or_else(|| sdk::default_out(&dir, &manifest), PathBuf::from);
+    let out = args
+        .option("--out")
+        .map_or_else(|| sdk::default_out(&dir, &manifest), PathBuf::from);
     println!("packing {} -> {}", dir.display(), out.display());
     if triples.is_empty() {
         println!("targets: none (content and source only)");
@@ -205,8 +230,18 @@ fn run_pack(args: &[String]) -> Result<(), Failure> {
     for step in steps {
         match (&step.note, step.output.as_os_str().is_empty()) {
             (Some(note), true) => println!("  {}  skipped ({note})", step.triple),
-            (Some(note), false) => println!("  {}  {}ms  {}  ({note})", step.triple, step.millis, step.output.display()),
-            (None, _) => println!("  {}  {}ms  {}", step.triple, step.millis, step.output.display()),
+            (Some(note), false) => println!(
+                "  {}  {}ms  {}  ({note})",
+                step.triple,
+                step.millis,
+                step.output.display()
+            ),
+            (None, _) => println!(
+                "  {}  {}ms  {}",
+                step.triple,
+                step.millis,
+                step.output.display()
+            ),
         }
     }
     println!("wrote {}", out.display());
@@ -217,8 +252,14 @@ fn resolve_targets(list: &str) -> Result<Vec<&'static str>, Failure> {
     let mut triples = Vec::new();
     for name in list.split(',').map(str::trim).filter(|s| !s.is_empty()) {
         let Some(triple) = pumpkin_mod::resolve_target(name) else {
-            let known: Vec<String> = pumpkin_mod::TARGETS.iter().map(|t| format!("  {}  {}", t.alias, t.triple)).collect();
-            return Err(Failure::Usage(format!("unknown target `{name}`. known:\n{}", known.join("\n"))));
+            let known: Vec<String> = pumpkin_mod::TARGETS
+                .iter()
+                .map(|t| format!("  {}  {}", t.alias, t.triple))
+                .collect();
+            return Err(Failure::Usage(format!(
+                "unknown target `{name}`. known:\n{}",
+                known.join("\n")
+            )));
         };
         triples.push(triple);
     }
@@ -232,7 +273,10 @@ fn run_link(args: &[String]) -> Result<(), Failure> {
     };
     let checkout = PathBuf::from(checkout);
     if !checkout.join("guest").is_dir() {
-        return Err(Failure::Failed(format!("{} is no pumpkin-mod checkout (no guest/)", checkout.display())));
+        return Err(Failure::Failed(format!(
+            "{} is no pumpkin-mod checkout (no guest/)",
+            checkout.display()
+        )));
     }
     let pumpkin = args.option("--pumpkin").map(Path::new);
     if let Some(pumpkin) = pumpkin

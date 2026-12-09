@@ -13,8 +13,14 @@
 //!
 //! pumpkin_mod_client::register_module!(MyModule);
 //! ```
+//!
+//! The same crate builds as a WASM component (`wasm32-wasip3`) or as a
+//! native library (`[provides.native]`), against the same WIT.
 
 pub mod panel_builder;
+
+#[cfg(not(target_family = "wasm"))]
+mod native;
 
 /// The generated bindings of `wit/client`.
 /// GENERATED ahead by pumpkin-mod's `tests/guest_bindings.rs`; not linted.
@@ -28,8 +34,8 @@ pub use wit::mod_client::config::config;
 pub use wit::mod_client::gui::{key_mappings, menu, panel, text, text_field, types};
 pub use wit::mod_client::items::{catalog, icons, stack};
 pub use wit::mod_client::loot::loot_tables;
-pub use wit::mod_client::module::events;
 pub use wit::mod_client::mods::data;
+pub use wit::mod_client::module::events;
 pub use wit::mod_client::player::{actions, inventory};
 pub use wit::mod_client::recipes::{item_uses, registry};
 pub use wit::mod_client::trading::trades;
@@ -93,7 +99,7 @@ macro_rules! register_module {
                 }
             }
 
-            $crate::wit::export!(ClientModule with_types_in $crate::wit);
+    $crate::wit::export!(ClientModule with_types_in $crate::wit);
         };
     };
 }

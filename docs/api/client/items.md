@@ -1,6 +1,6 @@
 # Client: items
 
-[`wit/client/items/items.wit`](../../../wit/client/items/items.wit) · server counterpart: the plugin API's item stacks
+[`wit/client/deps/items/items.wit`](../../../wit/client/deps/items/items.wit) · server counterpart: the plugin API's item stacks
 
 ## stack
 

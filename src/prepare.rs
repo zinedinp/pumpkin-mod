@@ -1,8 +1,8 @@
 use crate::deps;
 use crate::error::ModError;
-use crate::manifest::{Manifest, ModsState, Side};
+use crate::manifest::{Manifest, ModsState, ModuleKind, ModuleRef, Side};
 use crate::pack::compile_crate;
-use crate::target::{host_triple, is_wasm, lib_file_name, min_rustc, rustc_version};
+use crate::target::{host_triple, is_wasm, lib_file_name, min_rustc, rustc_version, wasm_triple};
 use sha2::{Digest, Sha256};
 use std::fs::File;
 use std::io::{Read, Write};
@@ -22,11 +22,15 @@ pub struct TimedStep {
     pub cached: bool,
 }
 
-/// A WASM module of a mod's bundle, ready to load.
+/// A module of a mod's bundle, ready to load: a WASM component or a native
+/// WIT library for this host.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PreparedWasm {
+pub struct PreparedModule {
+    /// The mod it belongs to.
+    pub mod_id: String,
     pub side: Side,
     pub name: String,
+    pub kind: ModuleKind,
     pub path: PathBuf,
 }
 
@@ -36,9 +40,8 @@ pub struct PreparedMod {
     pub manifest: Manifest,
     pub zip_path: PathBuf,
     pub extracted: PathBuf,
-    pub native_lib: Option<PathBuf>,
-    /// The bundle's modules for the sides being started.
-    pub wasm: Vec<PreparedWasm>,
+    /// The bundle's modules for the sides being started, in manifest order.
+    pub modules: Vec<PreparedModule>,
     pub steps: Vec<TimedStep>,
 }
 
@@ -62,7 +65,6 @@ pub struct PrepareEvent {
 pub struct PrepareOpts {
     pub mods_dir: PathBuf,
     pub cache_dir: PathBuf,
-    pub plugins_dir: Option<PathBuf>,
     pub compile_source: bool,
     pub side: Side,
 }
@@ -73,7 +75,6 @@ impl PrepareOpts {
         Self {
             mods_dir: game_dir.join("mods"),
             cache_dir: game_dir.join("mods").join(".cache"),
-            plugins_dir: Some(game_dir.join("plugins")),
             compile_source: true,
             side: Side::Both,
         }
@@ -81,8 +82,9 @@ impl PrepareOpts {
 }
 
 /// Scan `mods/*.zip`, check that the enabled ones fit together, then
-/// extract, compile source or pick prebuilt, and hand server WASM modules
-/// to `plugins/`. Unmet dependencies are an error: the start stops.
+/// extract, and build or pick each module of the sides being started.
+/// Unmet dependencies are an error: the start stops. The hosts load the
+/// modules from the report (Pumpkin's mod host, Melon's client modules).
 pub fn prepare(
     opts: &PrepareOpts,
     mut on_event: impl FnMut(PrepareEvent),
@@ -150,14 +152,21 @@ pub fn prepare(
 
 /// Puts the mod's config values where mod code reads them; values that do
 /// not fit are named.
-fn load_config(opts: &PrepareOpts, prepared: &PreparedMod, on_event: &mut impl FnMut(PrepareEvent)) {
+fn load_config(
+    opts: &PrepareOpts,
+    prepared: &PreparedMod,
+    on_event: &mut impl FnMut(PrepareEvent),
+) {
     let game_dir = opts.mods_dir.parent().unwrap_or(&opts.mods_dir);
     let Some((id, problems)) = crate::live::load(game_dir, &prepared.extracted) else {
         return;
     };
     for problem in problems {
         warn!(target: "pumpkin_mod", "config of {id}: {problem}");
-        on_event(PrepareEvent { id: id.clone(), message: format!("config: {problem}") });
+        on_event(PrepareEvent {
+            id: id.clone(),
+            message: format!("config: {problem}"),
+        });
     }
 }
 
@@ -182,9 +191,16 @@ fn extracted_name(manifest: &Manifest) -> String {
 /// Removes extracted mods no zip in `mods/` makes any more, so an old
 /// version's data doesn't load beside the new one.
 fn prune_extracted(cache_dir: &Path, current: &[String]) {
-    for dir in std::fs::read_dir(cache_dir).into_iter().flatten().flatten().map(|e| e.path()) {
+    for dir in std::fs::read_dir(cache_dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+    {
         let stale = dir.join(MANIFEST).is_file()
-            && dir.file_name().is_none_or(|name| !current.iter().any(|c| name == c.as_str()));
+            && dir
+                .file_name()
+                .is_none_or(|name| !current.iter().any(|c| name == c.as_str()));
         if stale && let Err(err) = std::fs::remove_dir_all(&dir) {
             warn!(target: "pumpkin_mod", "could not remove {}: {err}", dir.display());
         }
@@ -294,73 +310,45 @@ fn prepare_one(
         return Err(ModError::Contents { id, issues });
     }
 
-    let native_lib = match &manifest.provides.native {
-        None => None,
-        Some(native) => {
-            let host = host_triple();
-            let prebuilt = native
-                .prebuilt_triples()
-                .any(|t| t == host)
-                .then(|| prebuilt_lib(&extracted, &id, host))
-                .flatten();
-            match prebuilt {
-                Some(lib) => Some(lib),
-                None if native.source && opts.compile_source && !is_wasm(host) => {
-                    event(on_event, format!("rustc {host}"));
-                    let dest = opts.cache_dir.join(&id).join(host);
-                    let (lib, step) =
-                        compile_or_cache(&manifest, &extracted.join("src"), &id, host, &dest)?;
-                    steps.push(step);
-                    Some(lib)
-                }
-                None => {
-                    return Err(ModError::MissingPrebuilt {
-                        triple: host.to_owned(),
-                        path: zip_path.to_path_buf(),
-                    });
-                }
-            }
-        }
-    };
-
-    let mut wasm = Vec::new();
-    for (side, name) in manifest.provides.wasm.iter() {
-        if !runs.covers(side) {
+    let mut modules = Vec::new();
+    for module in manifest.provides.modules() {
+        if !runs.covers(module.side) {
             continue;
         }
-        let dir = extracted.join("wasm").join(side.name());
-        let file = dir.join(format!("{name}.wasm"));
-        let path = if file.is_file() {
-            file
-        } else if opts.compile_source {
-            let triple = crate::target::wasm_triple(&dir.join(name));
-            event(on_event, format!("rustc {triple} {name}"));
-            let dest = opts.cache_dir.join(&id).join(triple).join(side.name());
-            let (path, step) = compile_or_cache(&manifest, &dir.join(name), name, triple, &dest)?;
-            steps.push(step);
-            path
-        } else {
-            return Err(ModError::message(format!(
-                "mod '{id}': wasm/{}/{name} is source and compiling is off",
-                side.name()
-            )));
+        let path = match locate(&opts.cache_dir, &manifest, &extracted, module) {
+            Location::Ready(path) => path,
+            Location::Build {
+                crate_dir,
+                triple,
+                dest_dir,
+            } if opts.compile_source => {
+                event(on_event, format!("rustc {triple} {}", module.name));
+                let (path, step) =
+                    compile_or_cache(&manifest, &crate_dir, module.name, triple, &dest_dir)?;
+                steps.push(step);
+                path
+            }
+            Location::Build { .. } if module.kind == ModuleKind::Wasm => {
+                return Err(ModError::message(format!(
+                    "mod '{id}': modules/{} is source and compiling is off",
+                    module.path()
+                )));
+            }
+            Location::Build { .. } | Location::Missing => {
+                return Err(ModError::MissingPrebuilt {
+                    module: module.path(),
+                    triple: host_triple().to_owned(),
+                    path: zip_path.to_path_buf(),
+                });
+            }
         };
-        wasm.push(PreparedWasm {
-            side,
-            name: name.to_owned(),
+        modules.push(PreparedModule {
+            mod_id: id.clone(),
+            side: module.side,
+            name: module.name.to_owned(),
+            kind: module.kind,
             path,
         });
-    }
-
-    // Until the bundle loader exists, Pumpkin's plugin loader runs the
-    // server modules, one plugin each.
-    if let Some(plugins) = &opts.plugins_dir {
-        for module in wasm.iter().filter(|m| m.side == Side::Server) {
-            std::fs::create_dir_all(plugins)?;
-            let dest = plugins.join(format!("{id}.{}.wasm", module.name));
-            std::fs::copy(&module.path, &dest)?;
-            crate::live::register_plugin(&dest, &id);
-        }
     }
 
     for step in &steps {
@@ -373,10 +361,113 @@ fn prepare_one(
         manifest,
         zip_path: zip_path.to_path_buf(),
         extracted,
-        native_lib,
-        wasm,
+        modules,
         steps,
     }))
+}
+
+/// Where a module's runnable file is, or how to build it.
+enum Location {
+    /// Shipped in the zip.
+    Ready(PathBuf),
+    /// Built from `crate_dir` for `triple` into `dest_dir` (maybe cached there).
+    Build {
+        crate_dir: PathBuf,
+        triple: &'static str,
+        dest_dir: PathBuf,
+    },
+    /// Neither shipped for this host nor buildable.
+    Missing,
+}
+
+/// Where `module` of the mod extracted in `extracted` comes from on this host.
+fn locate(
+    cache_dir: &Path,
+    manifest: &Manifest,
+    extracted: &Path,
+    module: ModuleRef<'_>,
+) -> Location {
+    let side_dir = extracted.join("modules").join(module.side.name());
+    let crate_dir = side_dir.join(module.name);
+    let has_crate = crate_dir.join("Cargo.toml").is_file();
+    let cache = |triple: &str| {
+        cache_dir
+            .join(manifest.id())
+            .join(triple)
+            .join(module.side.name())
+            .join(module.name)
+    };
+    match module.kind {
+        ModuleKind::Wasm => {
+            let built = side_dir.join(format!("{}.wasm", module.name));
+            if built.is_file() {
+                Location::Ready(built)
+            } else if has_crate {
+                let triple = wasm_triple(&crate_dir);
+                Location::Build {
+                    dest_dir: cache(triple),
+                    crate_dir,
+                    triple,
+                }
+            } else {
+                Location::Missing
+            }
+        }
+        ModuleKind::Native => {
+            let host = host_triple();
+            let native = manifest.provides.native.as_ref();
+            let prebuilt = native
+                .is_some_and(|n| n.prebuilt_triples().any(|t| t == host))
+                .then(|| prebuilt_lib(extracted, module, host))
+                .flatten();
+            match prebuilt {
+                Some(lib) => Location::Ready(lib),
+                None if native.is_some_and(|n| n.source) && has_crate && !is_wasm(host) => {
+                    Location::Build {
+                        dest_dir: cache(host),
+                        crate_dir,
+                        triple: host,
+                    }
+                }
+                None => Location::Missing,
+            }
+        }
+    }
+}
+
+/// The modules of the mod extracted in `extracted` for `side` that are
+/// already prepared (shipped, or built by [`prepare`] into `cache_dir`).
+/// For hosts that load modules apart from the [`prepare`] call; modules
+/// not built yet are left out.
+#[must_use]
+pub fn modules_of(cache_dir: &Path, extracted: &Path, side: Side) -> Vec<PreparedModule> {
+    let Some(manifest) = std::fs::read_to_string(extracted.join(MANIFEST))
+        .ok()
+        .and_then(|text| Manifest::parse(&text).ok())
+    else {
+        return Vec::new();
+    };
+    manifest
+        .provides
+        .modules()
+        .filter(|module| side.covers(module.side))
+        .filter_map(|module| {
+            let path = match locate(cache_dir, &manifest, extracted, module) {
+                Location::Ready(path) => path,
+                Location::Build {
+                    triple, dest_dir, ..
+                } => built_file(&dest_dir, module.name, triple),
+                Location::Missing => return None,
+            };
+            path.is_file().then(|| PreparedModule {
+                mod_id: manifest.id().to_owned(),
+                side: module.side,
+                name: module.name.to_owned(),
+                kind: module.kind,
+                path,
+            })
+        })
+        .collect()
 }
 
 /// The zip extracted to `mods/.cache/<id>-<version>`, again only when its
@@ -420,19 +511,27 @@ pub fn content_issues(manifest: &Manifest, dir: &Path) -> Vec<String> {
         (provides.datapack, "data", "datapack"),
     ] {
         match (declared, dir.join(folder).is_dir()) {
-            (true, false) => issues.push(format!("[provides] {key} is set, but {folder}/ is missing")),
-            (false, true) => issues.push(format!("{folder}/ is there, but [provides] {key} is not set")),
+            (true, false) => {
+                issues.push(format!("[provides] {key} is set, but {folder}/ is missing"))
+            }
+            (false, true) => issues.push(format!(
+                "{folder}/ is there, but [provides] {key} is not set"
+            )),
             _ => {}
         }
     }
     let schema = dir.join(crate::config::CONFIG_SCHEMA);
     match (provides.config, schema.is_file()) {
         (true, false) => issues.push("[provides] config is set, but config.toml is missing".into()),
-        (false, true) => issues.push("config.toml is there, but [provides] config is not set".into()),
+        (false, true) => {
+            issues.push("config.toml is there, but [provides] config is not set".into())
+        }
         (true, true) => {
             let parsed = std::fs::read_to_string(&schema)
                 .map_err(|e| e.to_string())
-                .and_then(|text| crate::config::ConfigSchema::parse(&text).map_err(|e| e.to_string()));
+                .and_then(|text| {
+                    crate::config::ConfigSchema::parse(&text).map_err(|e| e.to_string())
+                });
             match parsed {
                 Ok(schema) => ref_issues(dir, Some(&schema), &mut issues),
                 Err(e) => issues.push(e),
@@ -445,32 +544,114 @@ pub fn content_issues(manifest: &Manifest, dir: &Path) -> Vec<String> {
     {
         issues.push(format!("[mod] icon {icon} is missing"));
     }
-    let src = dir.join("src").join("Cargo.toml").is_file();
-    match &provides.native {
-        None if src || dir.join("native").exists() => {
-            issues.push("src/ or native/ is there, but [provides.native] is not".into());
+    if dir.join("src").join("Cargo.toml").is_file() || dir.join("wasm").is_dir() {
+        issues.push("src/ and wasm/ are the layout of host API 1: module crates go in modules/<side>/<name>/".into());
+    }
+    module_issues(manifest, dir, &mut issues);
+    native_dir_issues(manifest, dir, &mut issues);
+    issues
+}
+
+/// `modules/<side>/` holds the declared modules, built or as a crate, and
+/// nothing else; native ones have their crate or libs.
+fn module_issues(manifest: &Manifest, dir: &Path, issues: &mut Vec<String>) {
+    let modules_dir = dir.join("modules");
+    for name in dir_names(&modules_dir) {
+        if name != "client" && name != "server" {
+            issues.push(format!(
+                "modules/{name}: modules go in modules/client/ or modules/server/"
+            ));
         }
-        None => {}
-        Some(native) => {
-            if native.source && !src {
-                issues.push("[provides.native] source needs src/Cargo.toml".into());
+    }
+    let provides = &manifest.provides;
+    for module in provides.modules() {
+        let (side, name) = (module.side.name(), module.name);
+        let side_dir = modules_dir.join(side);
+        let has_crate = side_dir.join(name).join("Cargo.toml").is_file();
+        let built = side_dir.join(format!("{name}.wasm")).is_file();
+        match module.kind {
+            ModuleKind::Wasm if !built && !has_crate => {
+                issues.push(format!("[provides.modules] {side} module {name} needs modules/{side}/{name}.wasm or its crate"));
             }
-            let listed: Vec<&str> = native.prebuilt_triples().collect();
-            for triple in &listed {
-                if prebuilt_lib(dir, manifest.id(), triple).is_none() {
-                    let lib = lib_file_name(manifest.id(), triple);
-                    issues.push(format!("[provides.native] prebuilt needs native/{triple}/{lib}"));
+            ModuleKind::Wasm => {}
+            ModuleKind::Native => {
+                if built {
+                    issues.push(format!("modules/{side}/{name}.wasm: {side}/{name} runs natively ([provides.native] modules)"));
                 }
-            }
-            for name in dir_names(&dir.join("native")) {
-                if !listed.contains(&name.as_str()) {
-                    issues.push(format!("native/{name} is not in [provides.native] prebuilt"));
+                let Some(native) = &provides.native else {
+                    continue;
+                };
+                if native.source && !has_crate {
+                    issues.push(format!(
+                        "[provides.native] source needs modules/{side}/{name}/Cargo.toml"
+                    ));
+                }
+                for triple in native.prebuilt_triples() {
+                    if prebuilt_lib(dir, module, triple).is_none() {
+                        let lib = lib_file_name(name, triple);
+                        issues.push(format!(
+                            "[provides.native] prebuilt needs native/{triple}/{side}/{lib}"
+                        ));
+                    }
                 }
             }
         }
     }
-    wasm_issues(manifest, &dir.join("wasm"), &mut issues);
-    issues
+    for (side, list) in [
+        (Side::Client, &provides.modules.client),
+        (Side::Server, &provides.modules.server),
+    ] {
+        for entry in dir_names(&modules_dir.join(side.name())) {
+            let module = entry.strip_suffix(".wasm").unwrap_or(&entry);
+            if !list.iter().any(|n| n == module) {
+                issues.push(format!(
+                    "modules/{}/{entry} is not in [provides.modules] {}",
+                    side.name(),
+                    side.name()
+                ));
+            }
+        }
+    }
+}
+
+/// `native/<triple>/<side>/` holds the libs of native modules, for listed triples only.
+fn native_dir_issues(manifest: &Manifest, dir: &Path, issues: &mut Vec<String>) {
+    let native_dir = dir.join("native");
+    let Some(native) = &manifest.provides.native else {
+        if native_dir.exists() {
+            issues.push("native/ is there, but [provides.native] is not".into());
+        }
+        return;
+    };
+    let listed: Vec<&str> = native.prebuilt_triples().collect();
+    for triple in dir_names(&native_dir) {
+        if !listed.contains(&triple.as_str()) {
+            issues.push(format!(
+                "native/{triple} is not in [provides.native] prebuilt"
+            ));
+            continue;
+        }
+        for side in dir_names(&native_dir.join(&triple)) {
+            if side != "client" && side != "server" {
+                issues.push(format!(
+                    "native/{triple}/{side}: libs go in native/{triple}/client/ or server/"
+                ));
+                continue;
+            }
+            for lib in dir_names(&native_dir.join(&triple).join(&side)) {
+                let known = manifest.provides.modules().any(|m| {
+                    m.kind == ModuleKind::Native
+                        && m.side.name() == side
+                        && lib_file_name(m.name, &triple) == lib
+                });
+                if !known {
+                    issues.push(format!(
+                        "native/{triple}/{side}/{lib} is no native module's library"
+                    ));
+                }
+            }
+        }
+    }
 }
 
 /// Every `{"$config": ...}` in `data/**/*.json` names a value option of `schema`.
@@ -482,7 +663,10 @@ fn ref_issues(dir: &Path, schema: Option<&crate::config::ConfigSchema>, issues: 
             let path = entry.path();
             if path.is_dir() {
                 stack.push(path);
-            } else if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("json")) {
+            } else if path
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("json"))
+            {
                 files.push(path);
             }
         }
@@ -495,46 +679,19 @@ fn ref_issues(dir: &Path, schema: Option<&crate::config::ConfigSchema>, issues: 
         else {
             continue;
         };
-        let shown = path.strip_prefix(dir).unwrap_or(&path).to_string_lossy().replace('\\', "/");
+        let shown = path
+            .strip_prefix(dir)
+            .unwrap_or(&path)
+            .to_string_lossy()
+            .replace('\\', "/");
         for key in crate::live::config_refs(&json) {
             let fits = schema
                 .and_then(|s| s.option(&key))
                 .is_some_and(|o| !matches!(o.kind, crate::config::Kind::Label));
             if !fits {
-                issues.push(format!("{shown}: {} '{key}' is no option of config.toml", crate::live::CONFIG_REF));
-            }
-        }
-    }
-}
-
-/// `wasm/<side>/` holds the declared modules, built or as a crate, and
-/// nothing else.
-fn wasm_issues(manifest: &Manifest, wasm: &Path, issues: &mut Vec<String>) {
-    let modules = &manifest.provides.wasm;
-    for name in dir_names(wasm) {
-        if name != "client" && name != "server" {
-            issues.push(format!("wasm/{name}: modules go in wasm/client/ or wasm/server/"));
-        }
-    }
-    for (side, list) in [(Side::Client, &modules.client), (Side::Server, &modules.server)] {
-        let dir = wasm.join(side.name());
-        for name in list {
-            let built = dir.join(format!("{name}.wasm")).is_file();
-            if !built && !dir.join(name).join("Cargo.toml").is_file() {
                 issues.push(format!(
-                    "[provides.wasm] {} module {name} needs wasm/{}/{name}.wasm or its crate",
-                    side.name(),
-                    side.name()
-                ));
-            }
-        }
-        for entry in dir_names(&dir) {
-            let module = entry.strip_suffix(".wasm").unwrap_or(&entry);
-            if !list.iter().any(|n| n == module) {
-                issues.push(format!(
-                    "wasm/{}/{entry} is not in [provides.wasm] {}",
-                    side.name(),
-                    side.name()
+                    "{shown}: {} '{key}' is no option of config.toml",
+                    crate::live::CONFIG_REF
                 ));
             }
         }
@@ -563,11 +720,7 @@ fn compile_or_cache(
     dest_dir: &Path,
 ) -> Result<(PathBuf, TimedStep), ModError> {
     std::fs::create_dir_all(dest_dir)?;
-    let dest = if is_wasm(triple) {
-        dest_dir.join(format!("{name}.wasm"))
-    } else {
-        dest_dir.join(lib_file_name(name, triple))
-    };
+    let dest = built_file(dest_dir, name, triple);
     let step = |millis, cached| TimedStep {
         id: manifest.id().to_owned(),
         step: format!("rustc {triple} {name}"),
@@ -595,15 +748,27 @@ fn compile_or_cache(
     let started = Instant::now();
     let artifact = compile_crate(crate_dir, name, triple)?;
     std::fs::copy(&artifact, &dest)?;
-    std::fs::write(stamp, src_hash)?;
+    // Hashed again: cargo writes a Cargo.lock into a crate that had none.
+    std::fs::write(stamp, hash_tree(crate_dir)?)?;
     Ok((dest, step(started.elapsed().as_millis(), false)))
 }
 
-fn prebuilt_lib(extracted: &Path, id: &str, triple: &str) -> Option<PathBuf> {
+/// The file [`compile_or_cache`] writes for module `name` built for `triple`.
+fn built_file(dest_dir: &Path, name: &str, triple: &str) -> PathBuf {
+    if is_wasm(triple) {
+        dest_dir.join(format!("{name}.wasm"))
+    } else {
+        dest_dir.join(lib_file_name(name, triple))
+    }
+}
+
+/// `native/<triple>/<side>/<lib>` of a native module, when the zip has it.
+fn prebuilt_lib(extracted: &Path, module: ModuleRef<'_>, triple: &str) -> Option<PathBuf> {
     let path = extracted
         .join("native")
         .join(triple)
-        .join(lib_file_name(id, triple));
+        .join(module.side.name())
+        .join(lib_file_name(module.name, triple));
     path.is_file().then_some(path)
 }
 
@@ -687,7 +852,7 @@ mod tests {
     /// A manifest for `id` with `extra` lines in `[mod]` and `tables` after it.
     fn manifest(id: &str, extra: &str, tables: &str) -> String {
         format!(
-            "[mod]\nid = \"{id}\"\nversion = \"0.1.0\"\napi = 1\n{extra}\n{tables}\n[origin]\nai = \"none\"\n"
+            "[mod]\nid = \"{id}\"\nversion = \"0.1.0\"\napi = 2\n{extra}\n{tables}\n[origin]\nai = \"none\"\n"
         )
     }
 
@@ -724,7 +889,12 @@ mod tests {
         let report = prepare(&opts(dir.path()), |_| {}).unwrap();
         assert_eq!(report.mods.len(), 1);
         assert_eq!(report.mods[0].manifest.id(), "hello");
-        assert!(report.mods[0].extracted.join("data/hello/note.txt").is_file());
+        assert!(
+            report.mods[0]
+                .extracted
+                .join("data/hello/note.txt")
+                .is_file()
+        );
     }
 
     #[test]
@@ -746,12 +916,22 @@ mod tests {
         std::fs::write(dir.path().join("config/cfgref.toml"), "hardness = 2.5\n").unwrap();
         let report = prepare(&opts(dir.path()), |_| {}).unwrap();
         assert_eq!(report.mods.len(), 1);
-        assert_eq!(crate::live::value("cfgref", "hardness"), Some(crate::config::Value::Float(2.5)));
+        assert_eq!(
+            crate::live::value("cfgref", "hardness"),
+            Some(crate::config::Value::Float(2.5))
+        );
 
         let extracted = &report.mods[0].extracted;
-        std::fs::write(extracted.join("data/cfgref/blocks/c.json"), r#"{"a": {"$config": "nope"}}"#).unwrap();
+        std::fs::write(
+            extracted.join("data/cfgref/blocks/c.json"),
+            r#"{"a": {"$config": "nope"}}"#,
+        )
+        .unwrap();
         let issues = content_issues(&report.mods[0].manifest, extracted);
-        assert_eq!(issues, ["data/cfgref/blocks/c.json: $config 'nope' is no option of config.toml"]);
+        assert_eq!(
+            issues,
+            ["data/cfgref/blocks/c.json: $config 'nope' is no option of config.toml"]
+        );
     }
 
     #[test]
@@ -795,8 +975,16 @@ mod tests {
         );
         let report = prepare(&opts(dir.path()), |_| {}).unwrap();
         let extracted = &report.mods[0].extracted;
-        assert!(extracted.join("assets/hello/blockstates/stealframe.json").is_file());
-        assert!(extracted.join("data/hello/blocks/stealframe.json").is_file());
+        assert!(
+            extracted
+                .join("assets/hello/blockstates/stealframe.json")
+                .is_file()
+        );
+        assert!(
+            extracted
+                .join("data/hello/blocks/stealframe.json")
+                .is_file()
+        );
     }
 
     #[test]
@@ -810,7 +998,13 @@ mod tests {
         assert!(extracted_mods(&cache).is_empty(), "no zip, nothing loads");
         write_zip(dir.path(), "hello", &[(MANIFEST, toml.as_bytes())]);
         assert_eq!(extracted_mods(&cache), vec![hello]);
-        save_state(dir.path(), &ModsState { disabled: vec!["hello".into()] }).unwrap();
+        save_state(
+            dir.path(),
+            &ModsState {
+                disabled: vec!["hello".into()],
+            },
+        )
+        .unwrap();
         assert!(extracted_mods(&cache).is_empty(), "off, nothing loads");
     }
 
@@ -823,7 +1017,10 @@ mod tests {
         write_zip(dir.path(), "hello", &[(MANIFEST, old.as_bytes())]);
         write_zip(dir.path(), "hello-new", &[(MANIFEST, new.as_bytes())]);
         let err = prepare(&opts(dir.path()), |_| {}).unwrap_err();
-        assert!(err.to_string().contains("hello is installed twice"), "{err}");
+        assert!(
+            err.to_string().contains("hello is installed twice"),
+            "{err}"
+        );
         assert!(extracted_mods(&cache).is_empty());
 
         std::fs::remove_file(dir.path().join("mods/hello-new.zip")).unwrap();
@@ -833,7 +1030,11 @@ mod tests {
         let app = manifest("app", "", "[dependencies]\nhello = \"^0.2\"\n");
         write_zip(dir.path(), "app", &[(MANIFEST, app.as_bytes())]);
         let err = prepare(&opts(dir.path()), |_| {}).unwrap_err();
-        assert!(err.to_string().contains("app needs hello ^0.2, found 0.1.0"), "{err}");
+        assert!(
+            err.to_string()
+                .contains("app needs hello ^0.2, found 0.1.0"),
+            "{err}"
+        );
         assert!(extracted_mods(&cache).is_empty());
     }
 
@@ -859,7 +1060,8 @@ mod tests {
         let toml = manifest(
             "hello",
             "",
-            "[provides]\nassets = true\n[provides.native]\n[provides.wasm]\nserver = [\"logic\"]\n",
+            "[provides]\nassets = true\n[provides.modules]\nserver = [\"logic\", \"fast\"]\n\
+             [provides.native]\nmodules = [\"server/fast\"]\n",
         );
         write_zip(
             dir.path(),
@@ -867,7 +1069,9 @@ mod tests {
             &[
                 (MANIFEST, toml.as_bytes()),
                 ("data/hello/x.json", b"{}"),
-                ("wasm/server.wasm", b""),
+                ("modules/server.wasm", b""),
+                ("modules/server/fast.wasm", b""),
+                ("src/Cargo.toml", b""),
             ],
         );
         let mut messages = Vec::new();
@@ -877,9 +1081,11 @@ mod tests {
         for expected in [
             "assets/ is missing",
             "data/ is there",
-            "needs src/Cargo.toml",
+            "layout of host API 1",
             "module logic needs",
-            "wasm/server.wasm",
+            "modules/server.wasm",
+            "fast runs natively",
+            "source needs modules/server/fast/Cargo.toml",
         ] {
             assert!(message.contains(expected), "{expected}: {message}");
         }
@@ -889,55 +1095,79 @@ mod tests {
     fn a_listed_prebuilt_lib_is_taken_before_source() {
         let dir = tempfile::tempdir().unwrap();
         let host = host_triple();
-        let toml = manifest("hello", "", &format!("[provides.native]\nprebuilt = [\"{host}\"]\n"));
-        let lib = format!("native/{host}/{}", lib_file_name("hello", host));
+        let toml = manifest(
+            "hello",
+            "",
+            &format!(
+                "[provides.modules]\nserver = [\"fast\"]\n[provides.native]\nmodules = [\"server/fast\"]\nprebuilt = [\"{host}\"]\n"
+            ),
+        );
+        let lib = format!("native/{host}/server/{}", lib_file_name("fast", host));
         write_zip(
             dir.path(),
             "hello",
             &[
                 (MANIFEST, toml.as_bytes()),
-                ("src/Cargo.toml", b"[package]\nname = \"broken\"\n"),
+                (
+                    "modules/server/fast/Cargo.toml",
+                    b"[package]\nname = \"broken\"\n",
+                ),
                 (lib.as_str(), b"lib"),
             ],
         );
         // Compiling on: the broken crate would fail if it were built.
         let report = prepare(&PrepareOpts::for_game_dir(dir.path()), |_| {}).unwrap();
-        let native = report.mods[0].native_lib.as_ref().unwrap();
-        assert!(native.ends_with(lib_file_name("hello", host)));
-        assert!(native.starts_with(&report.mods[0].extracted));
+        let module = &report.mods[0].modules[0];
+        assert_eq!(
+            (module.kind, module.name.as_str(), module.mod_id.as_str()),
+            (ModuleKind::Native, "fast", "hello")
+        );
+        assert!(module.path.ends_with(lib_file_name("fast", host)));
+        assert!(module.path.starts_with(&report.mods[0].extracted));
     }
 
     #[test]
     fn source_without_rustc_or_prebuilt_is_an_error() {
         let dir = tempfile::tempdir().unwrap();
-        let toml = manifest("hello", "", "[provides.native]\n");
-        write_zip(
-            dir.path(),
-            "hello",
-            &[(MANIFEST, toml.as_bytes()), ("src/Cargo.toml", b"")],
-        );
-        let mut messages = Vec::new();
-        let report = prepare(&opts(dir.path()), |e| messages.push(e.message)).unwrap();
-        assert!(report.mods.is_empty());
-        assert!(messages.last().unwrap().contains("no native library"), "{messages:?}");
-    }
-
-    #[test]
-    fn server_modules_go_to_plugins_one_each() {
-        let dir = tempfile::tempdir().unwrap();
         let toml = manifest(
             "hello",
             "",
-            "[provides.wasm]\nclient = [\"hud\"]\nserver = [\"logic\", \"gen\"]\n",
+            "[provides.modules]\nserver = [\"fast\"]\n[provides.native]\nmodules = [\"server/fast\"]\n",
         );
         write_zip(
             dir.path(),
             "hello",
             &[
                 (MANIFEST, toml.as_bytes()),
-                ("wasm/client/hud.wasm", b"c"),
-                ("wasm/server/logic.wasm", b"l"),
-                ("wasm/server/gen.wasm", b"g"),
+                ("modules/server/fast/Cargo.toml", b""),
+            ],
+        );
+        let mut messages = Vec::new();
+        let report = prepare(&opts(dir.path()), |e| messages.push(e.message)).unwrap();
+        assert!(report.mods.is_empty());
+        let message = messages.last().unwrap();
+        assert!(
+            message.contains("no native library of module server/fast"),
+            "{messages:?}"
+        );
+    }
+
+    #[test]
+    fn modules_are_prepared_for_their_side_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let toml = manifest(
+            "hello",
+            "",
+            "[provides.modules]\nclient = [\"hud\"]\nserver = [\"logic\", \"gen\"]\n",
+        );
+        write_zip(
+            dir.path(),
+            "hello",
+            &[
+                (MANIFEST, toml.as_bytes()),
+                ("modules/client/hud.wasm", b"c"),
+                ("modules/server/logic.wasm", b"l"),
+                ("modules/server/gen.wasm", b"g"),
             ],
         );
         let opts = PrepareOpts {
@@ -945,12 +1175,93 @@ mod tests {
             ..opts(dir.path())
         };
         let report = prepare(&opts, |_| {}).unwrap();
-        let names: Vec<&str> = report.mods[0].wasm.iter().map(|m| m.name.as_str()).collect();
+        let names: Vec<&str> = report.mods[0]
+            .modules
+            .iter()
+            .map(|m| m.name.as_str())
+            .collect();
         assert_eq!(names, ["logic", "gen"]);
-        let plugins = dir.path().join("plugins");
-        assert!(plugins.join("hello.logic.wasm").is_file());
-        assert!(plugins.join("hello.gen.wasm").is_file());
-        assert!(!plugins.join("hello.hud.wasm").exists());
+        assert!(
+            report.mods[0]
+                .modules
+                .iter()
+                .all(|m| m.kind == ModuleKind::Wasm && m.side == Side::Server)
+        );
+        assert!(
+            !dir.path().join("plugins").exists(),
+            "modules are no plugins"
+        );
+
+        let found = modules_of(&opts.cache_dir, &report.mods[0].extracted, Side::Client);
+        assert_eq!(found.len(), 1);
+        assert_eq!(
+            (found[0].name.as_str(), found[0].side),
+            ("hud", Side::Client)
+        );
+        assert_eq!(
+            modules_of(&opts.cache_dir, &report.mods[0].extracted, Side::Both).len(),
+            3
+        );
+    }
+
+    /// Builds a native module crate with rustc: no dependencies, so it
+    /// builds offline. The second start takes it from the cache.
+    #[test]
+    fn a_native_module_builds_from_source_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let toml = manifest(
+            "hello",
+            "",
+            "[provides.modules]\nserver = [\"fast\", \"other\"]\n\
+             [provides.native]\nmodules = [\"server/fast\", \"server/other\"]\n",
+        );
+        let cargo = |name: &str| {
+            format!(
+                "[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\
+                 [lib]\ncrate-type = [\"cdylib\"]\n[workspace]\n"
+            )
+        };
+        let (fast, other) = (cargo("fast"), cargo("other"));
+        let lib = b"#[unsafe(no_mangle)]\npub extern \"C\" fn answer() -> u32 { 42 }\n";
+        write_zip(
+            dir.path(),
+            "hello",
+            &[
+                (MANIFEST, toml.as_bytes()),
+                ("modules/server/fast/Cargo.toml", fast.as_bytes()),
+                ("modules/server/fast/src/lib.rs", lib),
+                ("modules/server/other/Cargo.toml", other.as_bytes()),
+                ("modules/server/other/src/lib.rs", lib),
+            ],
+        );
+        let opts = PrepareOpts::for_game_dir(dir.path());
+        let report = prepare(&opts, |_| {}).unwrap();
+        let modules = &report.mods[0].modules;
+        assert_eq!(modules.len(), 2);
+        for module in modules {
+            assert!(module.path.is_file(), "{}", module.path.display());
+            assert!(module.path.starts_with(opts.cache_dir.join("hello")));
+        }
+        assert!(
+            report
+                .steps
+                .iter()
+                .filter(|s| s.step.starts_with("rustc"))
+                .all(|s| !s.cached)
+        );
+        // Each module has its own stamp: both stay cached.
+        let again = prepare(&opts, |_| {}).unwrap();
+        let rustc: Vec<&TimedStep> = again
+            .steps
+            .iter()
+            .filter(|s| s.step.starts_with("rustc"))
+            .collect();
+        assert_eq!(rustc.len(), 2);
+        assert!(rustc.iter().all(|s| s.cached), "{rustc:?}");
+        assert_eq!(
+            modules_of(&opts.cache_dir, &again.mods[0].extracted, Side::Server),
+            again.mods[0].modules
+        );
     }
 
     #[test]

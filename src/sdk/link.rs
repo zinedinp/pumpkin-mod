@@ -20,7 +20,8 @@ const END: &str = "# end of pumpkin-mod link";
 pub struct Checkouts<'a> {
     /// A pumpkin-mod checkout (has `guest/`).
     pub pumpkin_mod: &'a Path,
-    /// A Pumpkin checkout (has `crates/pumpkin-plugin-api-v0_2`), for server modules.
+    /// A Pumpkin checkout (has `crates/pumpkin-plugin-api-v0_2`), for server
+    /// modules that use the plugin API.
     pub pumpkin: Option<&'a Path>,
 }
 
@@ -43,9 +44,16 @@ pub fn has_local_patch(manifest: &str) -> bool {
 /// none of the crates the checkouts have.
 #[must_use]
 pub fn link_block(manifest: &str, crate_dir: &Path, checkouts: Checkouts<'_>) -> Option<String> {
-    let path = |to: PathBuf| relative(crate_dir, &to).to_string_lossy().replace('\\', "/");
+    let path = |to: PathBuf| {
+        relative(crate_dir, &to)
+            .to_string_lossy()
+            .replace('\\', "/")
+    };
     let mut mod_patches = Vec::new();
-    for (name, guest) in [("pumpkin-mod-client", "client"), ("pumpkin-mod-server", "server")] {
+    for (name, guest) in [
+        ("pumpkin-mod-client", "client"),
+        ("pumpkin-mod-server", "server"),
+    ] {
         if uses(manifest, name) {
             let dir = path(checkouts.pumpkin_mod.join("guest").join(guest));
             mod_patches.push(format!("{name} = {{ path = \"{dir}\" }}"));
@@ -56,9 +64,12 @@ pub fn link_block(manifest: &str, crate_dir: &Path, checkouts: Checkouts<'_>) ->
         block.push(format!("[patch.\"{PUMPKIN_MOD_GIT}\"]"));
         block.extend(mod_patches);
     }
-    // The server guest crate forwards the plugin API: patch it with it.
+    // The server guest crate forwards the plugin API with its feature
+    // `plugin`: patch it with it.
+    let plugin = uses(manifest, "pumpkin-plugin-api-v0_2")
+        || (uses(manifest, "pumpkin-mod-server") && manifest.contains("\"plugin\""));
     if let Some(pumpkin) = checkouts.pumpkin
-        && (uses(manifest, "pumpkin-mod-server") || uses(manifest, "pumpkin-plugin-api-v0_2"))
+        && plugin
     {
         let dir = path(pumpkin.join("crates").join("pumpkin-plugin-api-v0_2"));
         block.push(format!("[patch.\"{PUMPKIN_GIT}\"]"));
@@ -72,7 +83,9 @@ pub fn link_block(manifest: &str, crate_dir: &Path, checkouts: Checkouts<'_>) ->
 }
 
 fn uses(manifest: &str, name: &str) -> bool {
-    manifest.lines().any(|line| line.trim_start().starts_with(&format!("{name} =")))
+    manifest
+        .lines()
+        .any(|line| line.trim_start().starts_with(&format!("{name} =")))
 }
 
 /// `manifest` with `block` at its end, replacing an older link block.
@@ -82,7 +95,9 @@ fn uses(manifest: &str, name: &str) -> bool {
 pub fn linked(manifest: &str, block: &str) -> Result<String, String> {
     let base = unlinked(manifest);
     if has_local_patch(&base) {
-        return Err("it has a [patch] for pumpkin-mod or Pumpkin of its own: remove that first".into());
+        return Err(
+            "it has a [patch] for pumpkin-mod or Pumpkin of its own: remove that first".into(),
+        );
     }
     let newline = if base.contains("\r\n") { "\r\n" } else { "\n" };
     let mut text = base.trim_end().to_owned();
@@ -104,7 +119,11 @@ pub fn unlinked(manifest: &str) -> String {
     }
     let before = manifest[..start].trim_end();
     let after = manifest[end + END.len()..].trim_start();
-    let newline = if manifest.contains("\r\n") { "\r\n" } else { "\n" };
+    let newline = if manifest.contains("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    };
     if after.is_empty() {
         format!("{before}{newline}")
     } else {
@@ -198,7 +217,11 @@ pub fn relative(from: &Path, to: &Path) -> PathBuf {
     if from.first() != to_parts.first() {
         return to;
     }
-    let common = from.iter().zip(&to_parts).take_while(|(a, b)| a == b).count();
+    let common = from
+        .iter()
+        .zip(&to_parts)
+        .take_while(|(a, b)| a == b)
+        .count();
     let mut path = PathBuf::new();
     for _ in common..from.len() {
         path.push("..");
@@ -230,7 +253,7 @@ mod tests {
     use super::*;
 
     const CLIENT: &str = "[package]\nname = \"bei\"\n\n[dependencies]\npumpkin-mod-client = { git = \"https://github.com/zinedinp/pumpkin-mod\", branch = \"main\" }\n";
-    const SERVER: &str = "[package]\nname = \"look\"\n\n[target.'cfg(target_family = \"wasm\")'.dependencies]\npumpkin-mod-server = { git = \"https://github.com/zinedinp/pumpkin-mod\", branch = \"main\", features = [\"look\"] }\n";
+    const SERVER: &str = "[package]\nname = \"look\"\n\n[target.'cfg(target_family = \"wasm\")'.dependencies]\npumpkin-mod-server = { git = \"https://github.com/zinedinp/pumpkin-mod\", branch = \"main\", features = [\"look\", \"plugin\"] }\n";
 
     fn checkouts(pumpkin: Option<&Path>) -> Checkouts<'_> {
         Checkouts {
@@ -241,28 +264,59 @@ mod tests {
 
     #[test]
     fn paths_are_relative_to_the_crate() {
-        let block = link_block(CLIENT, Path::new("/work/bei/bei/wasm/client/bei"), checkouts(None)).unwrap();
-        assert!(block.contains("pumpkin-mod-client = { path = \"../../../../../pumpkin-mod/guest/client\" }"), "{block}");
+        let block = link_block(
+            CLIENT,
+            Path::new("/work/bei/bei/modules/client/bei"),
+            checkouts(None),
+        )
+        .unwrap();
+        assert!(
+            block.contains(
+                "pumpkin-mod-client = { path = \"../../../../../pumpkin-mod/guest/client\" }"
+            ),
+            "{block}"
+        );
         assert!(!block.contains(PUMPKIN_GIT), "{block}");
     }
 
     #[test]
     fn server_crates_also_patch_the_plugin_api() {
-        let dir = Path::new("/work/glance/glance/wasm/server/look");
+        let dir = Path::new("/work/glance/glance/modules/server/look");
         let block = link_block(SERVER, dir, checkouts(Some(Path::new("/work/Pumpkin")))).unwrap();
-        assert!(block.contains("pumpkin-mod-server = { path = \"../../../../../pumpkin-mod/guest/server\" }"), "{block}");
+        assert!(
+            block.contains(
+                "pumpkin-mod-server = { path = \"../../../../../pumpkin-mod/guest/server\" }"
+            ),
+            "{block}"
+        );
         assert!(block.contains("pumpkin-plugin-api-v0_2 = { path = \"../../../../../Pumpkin/crates/pumpkin-plugin-api-v0_2\" }"), "{block}");
+        // Without the plugin API, nothing of Pumpkin is used.
+        let own = SERVER.replace(", \"plugin\"", "");
+        let block = link_block(&own, dir, checkouts(Some(Path::new("/work/Pumpkin")))).unwrap();
+        assert!(!block.contains(PUMPKIN_GIT), "{block}");
     }
 
     #[test]
     fn crates_without_guest_crates_stay_as_they_are() {
-        assert!(link_block("[package]\nname = \"x\"\n", Path::new("/work/x"), checkouts(None)).is_none());
+        assert!(
+            link_block(
+                "[package]\nname = \"x\"\n",
+                Path::new("/work/x"),
+                checkouts(None)
+            )
+            .is_none()
+        );
     }
 
     #[test]
     fn unlink_restores_the_manifest() {
         for manifest in [CLIENT.to_owned(), CLIENT.replace('\n', "\r\n")] {
-            let block = link_block(&manifest, Path::new("/work/bei/bei/wasm/client/bei"), checkouts(None)).unwrap();
+            let block = link_block(
+                &manifest,
+                Path::new("/work/bei/bei/modules/client/bei"),
+                checkouts(None),
+            )
+            .unwrap();
             let linked = linked(&manifest, &block).unwrap();
             assert!(is_linked(&linked) && has_local_patch(&linked));
             assert_eq!(linked.contains("\r\n"), manifest.contains("\r\n"));
@@ -274,7 +328,9 @@ mod tests {
 
     #[test]
     fn a_patch_of_its_own_is_left_alone() {
-        let own = format!("{CLIENT}\n[patch.\"{PUMPKIN_MOD_GIT}\"]\npumpkin-mod-client = {{ path = \"../x\" }}\n");
+        let own = format!(
+            "{CLIENT}\n[patch.\"{PUMPKIN_MOD_GIT}\"]\npumpkin-mod-client = {{ path = \"../x\" }}\n"
+        );
         let block = link_block(&own, Path::new("/work/bei"), checkouts(None)).unwrap();
         assert!(linked(&own, &block).is_err());
         assert!(has_local_patch(&own) && !is_linked(&own));

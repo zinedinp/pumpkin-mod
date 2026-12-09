@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use thiserror::Error;
 
-/// Failures while reading a zip, compiling source, or taking a native lib.
+/// Failures while reading a zip or building its modules.
 #[derive(Debug, Error)]
 pub enum ModError {
     #[error("io: {0}")]
@@ -29,27 +29,13 @@ pub enum ModError {
     Message(String),
     #[error("mod '{id}' has no melon-mod.toml")]
     MissingManifest { id: String },
-    #[error("no native library for {triple} in {path:?}")]
-    MissingPrebuilt { triple: String, path: PathBuf },
     #[error(
-        "{path:?}: abi {found} does not match host {expected} (export `pumpkin_mod_abi: u32 = {expected}`)"
+        "no native library of module {module} for {triple} in {path:?}, and no source to build"
     )]
-    AbiMismatch {
+    MissingPrebuilt {
+        module: String,
+        triple: String,
         path: PathBuf,
-        found: u32,
-        expected: u32,
-    },
-    #[error("{path:?}: missing export `{symbol}`")]
-    MissingSymbol { path: PathBuf, symbol: &'static str },
-    #[error("{path:?}: native library not found")]
-    NativeNotFound { path: PathBuf },
-    #[error("{path:?}: dlopen failed: {message}")]
-    Native { path: PathBuf, message: String },
-    #[error("{path:?}: pumpkin_mod_init returned {code} ({reason})")]
-    InitFailed {
-        path: PathBuf,
-        code: i32,
-        reason: &'static str,
     },
     #[error("rustc/cargo failed for {id}: {message}")]
     Compile { id: String, message: String },
@@ -67,6 +53,8 @@ fn list<T: std::fmt::Display>(items: &[T]) -> String {
         .iter()
         .map(|item| format!("  - {item}"))
         .collect::<Vec<_>>()
-        .join("
-")
+        .join(
+            "
+",
+        )
 }

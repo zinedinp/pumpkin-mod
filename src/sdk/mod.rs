@@ -6,7 +6,7 @@ pub mod new;
 
 use std::path::{Path, PathBuf};
 
-use crate::manifest::{Manifest, Side};
+use crate::manifest::{Manifest, ModuleKind, Side};
 
 /// The mod folder for `start`: `start` itself when it has `melon-mod.toml`,
 /// else its only subfolder that has one.
@@ -29,11 +29,18 @@ pub fn find_mod_dir(start: &Path) -> Result<PathBuf, String> {
     }
     match found.len() {
         1 => Ok(found.remove(0)),
-        0 => Err(format!("no melon-mod.toml in {} or its subfolders", start.display())),
+        0 => Err(format!(
+            "no melon-mod.toml in {} or its subfolders",
+            start.display()
+        )),
         _ => Err(format!(
             "several mods below {}: name one of {}",
             start.display(),
-            found.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(", ")
+            found
+                .iter()
+                .map(|p| p.display().to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
         )),
     }
 }
@@ -48,25 +55,37 @@ pub fn read_manifest(mod_dir: &Path) -> Result<Manifest, String> {
     Manifest::parse(&text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// A WASM module crate of a mod (`wasm/<side>/<name>/`).
+/// A module crate of a mod (`modules/<side>/<name>/`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModuleCrate {
     pub side: Side,
     pub name: String,
+    pub kind: ModuleKind,
     pub dir: PathBuf,
 }
 
-/// The module crates `[provides.wasm]` lists that have source.
+impl ModuleCrate {
+    /// `modules/<side>/<name>`, for messages.
+    #[must_use]
+    pub fn shown(&self) -> String {
+        format!("modules/{}/{}", self.side.name(), self.name)
+    }
+}
+
+/// The module crates `[provides.modules]` lists that have source.
 #[must_use]
 pub fn module_crates(mod_dir: &Path, manifest: &Manifest) -> Vec<ModuleCrate> {
     manifest
         .provides
-        .wasm
-        .iter()
-        .map(|(side, name)| ModuleCrate {
-            side,
-            name: name.to_owned(),
-            dir: mod_dir.join("wasm").join(side.name()).join(name),
+        .modules()
+        .map(|module| ModuleCrate {
+            side: module.side,
+            name: module.name.to_owned(),
+            kind: module.kind,
+            dir: mod_dir
+                .join("modules")
+                .join(module.side.name())
+                .join(module.name),
         })
         .filter(|module| module.dir.join("Cargo.toml").is_file())
         .collect()
@@ -97,6 +116,10 @@ mod tests {
         assert_eq!(found, repo.path().join("hello"));
         assert_eq!(find_mod_dir(&found).unwrap(), found);
         write(&repo.path().join("other/melon-mod.toml"), "");
-        assert!(find_mod_dir(repo.path()).unwrap_err().contains("several mods"));
+        assert!(
+            find_mod_dir(repo.path())
+                .unwrap_err()
+                .contains("several mods")
+        );
     }
 }

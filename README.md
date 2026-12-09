@@ -2,7 +2,7 @@
 
 # pumpkin-mod
 
-Zip mods for [Melon](https://github.com/zinedinp/Melon-Client) and its Pumpkin server: the `melon-mod.toml` manifest, dependency checks, building native source with `rustc` or picking prebuilt libraries, and the C ABI native mods are loaded through.
+Zip mods for [Melon](https://github.com/zinedinp/Melon-Client) and its Pumpkin server: the `melon-mod.toml` manifest, dependency checks, and each module of a mod built with `rustc` or picked prebuilt, as a WASM component or a native library against the same WIT API.
 
 [Deutsch](README.de.md) · [Example mod](https://github.com/zinedinp/pumpkin-melon-mod-example) · [Docs](docs/README.md): add a block, an item, a weapon, a config
 
@@ -30,11 +30,11 @@ hello.zip
 ├── config.toml             optional, the mod's options; the host draws the config screen
 ├── assets/<namespace>/     models, textures, sounds, lang: a resource pack
 ├── data/<namespace>/       a datapack, plus the host's data interfaces (blocks, items, creative tabs)
-├── wasm/
-│   ├── client/<name>.wasm  client modules of the bundle (or <name>/ as a crate to build)
-│   └── server/<name>.wasm  server modules of the bundle
-├── src/                    native source: a cdylib crate (Cargo.toml, src/lib.rs)
-└── native/<triple>/        prebuilt native libraries, one folder per target
+├── modules/
+│   ├── client/<name>/      a client module's crate (Cargo.toml, src/lib.rs), built by the host
+│   ├── client/<name>.wasm  or the module prebuilt as a WASM component
+│   └── server/…            server modules, the same way
+└── native/<triple>/<side>/ prebuilt native modules, one folder per target
 ```
 
 Every part is optional, but the manifest must declare what is there, and the host refuses a zip whose contents and manifest disagree.
@@ -45,25 +45,25 @@ Every part is optional, but the manifest must declare what is there, and the hos
 
 `data/` becomes the datapack `mod/<id>` (planned; today the host reads its own interfaces from it). Where vanilla datapacks stop, the host offers data interfaces of its own: today blocks (`data/<ns>/blocks/*.json`), items (`data/<ns>/items/*.json`) and creative tabs (`data/<ns>/creative_tab.json`). The [docs](docs/README.md) show each. New interfaces are added to the host as mods need them.
 
-### WASM
+### Modules
 
-Client and server code, written like plugins, but **not a standalone plugin**. WASM modules are part of the mod's bundle:
+Client and server code is split into **modules**: one Rust crate each, under `modules/<side>/<name>/`. A module is part of the mod's bundle, **not a plugin**:
 
 - a side may have several modules,
-- they share the mod's id, version, permissions and data with its assets and datapack,
+- they share the mod's id, version, permissions, config and data with its assets and datapack,
 - they load, update and switch off together with the mod.
 
-Modules are WebAssembly components on WASI 0.3 with limits on time (epochs) and memory. The host enforces the mod's permissions through WASI: a module can only reach what the manifest asked for and the player allowed. The [module API](docs/api/README.md) lists what client and server modules can call.
+Melon runs the client modules; on the server, Pumpkin's **mod host** runs them, apart from its plugins (they are not in `plugins/` and not in the plugin list). A server module that wants the Pumpkin plugin API as well (events, commands, the world) opts in and gets it, still run by the mod host and switched off with the mod. The [module API](docs/api/README.md) lists what client and server modules can call.
 
-### Native
+The same crate builds two ways, against the same WIT API:
 
-Client and server code as a native library, loaded through a C ABI. It runs with the game's full rights, so it is **dangerous**:
+- **WASM** (the default): a WebAssembly component on WASI 0.3, with limits on time (epochs) and memory. The host enforces the mod's permissions through WASI: a module can only reach what the manifest asked for and the player allowed.
+- **Native**: a native library (`[provides.native]`), loaded through the same WIT API with [pumpkin-native-wit](https://github.com/Pumpkin-MC/Pumpkin) instead of a WASM runtime. Calls into and out of it cost a few nanoseconds, against tens for WASM, so it suits hot loops that cross the API often. It runs with the game's full rights, so it is **dangerous**:
+  - Before a native mod loads for the first time, the player sees a warning listing the permissions it requests, with guidance on what that means (planned).
+  - The consent is stored per mod id, version and SHA-256 of the zip. A new version with different permissions asks again.
+  - Its permissions are declared, not enforced. That is the reason for the warning.
 
-- Before a native mod loads for the first time, the player sees a warning listing the permissions it requests, with guidance on what that means.
-- The consent is stored per mod id, version and SHA-256 of the zip. A new version with different permissions asks again.
-- Its permissions are declared, not enforced. That is the reason for the warning.
-
-**Source is the default.** The launcher builds `src/` with `rustc` and caches the result per target. A mod may also ship **prebuilt targets** in `native/<triple>/` and list them in the manifest. A matching prebuilt library is taken first, and otherwise the source is built. Prebuilt libraries matter for players without `rustc` and for iOS, which allows no `rustc` at all (otherwise only a Mac build server could serve it). A binary-only mod must say so (`source = false`).
+**Source is the default.** The host builds each module's crate with `rustc` and caches the result per module and target. A mod may also ship **prebuilt** modules: `modules/<side>/<name>.wasm`, and for native ones `native/<triple>/<side>/<lib>` for each target the manifest lists. A matching prebuilt file is taken first, and otherwise the source is built. Prebuilt libraries matter for players without `rustc` and for iOS, which allows no `rustc` at all (otherwise only a Mac build server could serve it). A binary-only native mod must say so (`source = false`).
 
 ## Permissions
 
@@ -71,14 +71,14 @@ Client and server code as a native library, loaded through a C ABI. It runs with
 | --- | --- |
 | `network.dns`, `network.tcp[.connect/.bind]`, `network.udp[.connect/.bind/.outgoingdatagram]`, `network.loopback`, `network.outbound` | Network access |
 | `http.outbound` | HTTP requests |
-| `fs.read.data`, `fs.write.data` | Reading and writing the mod's data folder |
+| `fs.read.data`, `fs.write.data` | Reading and writing the mod's data folder, `config/<id>/` in the game or server folder |
 | `sys.env`, `sys.env.<NAME>` | All environment variables, or one |
 | `sys.info`, `sys.info.cpu`, `sys.info.ram`, `sys.info.os` | System information |
 | `server.remote` | A client mod stays active on servers that are not the player's own, and may send them its payloads |
 | `client.inventory` | A client module fills crafting grids (`PlaceRecipe`) and sets creative slots |
 | `client.command` | A client module sends commands for the player |
 
-The network, HTTP, file and system names are Pumpkin's plugin permissions. WASM is held to them, while native code only declares them.
+The network, HTTP, file and system names are Pumpkin's plugin permissions. WASM modules are held to them, while native ones only declare them.
 
 ## `melon-mod.toml`
 
@@ -87,12 +87,12 @@ The network, HTTP, file and system names are Pumpkin's plugin permissions. WASM 
 id = "hello"                    # 1-64 of a-z 0-9 _ -; also the namespace
 version = "0.1.0"               # semver
 name = "Hello Melon"
-description = "A block and a native hello."
+description = "A block, a client panel and fast machines."
 authors = ["Someone"]
 license = "MIT"
 icon = "icon.png"               # a PNG inside the zip
 side = "both"                   # client | server | both
-api = 1                         # the host API the mod is written for
+api = 2                         # the host API the mod is written for
 source = "https://github.com/someone/hello"   # git link, for open-source mods
 permissions = ["fs.write.data"]
 
@@ -101,13 +101,14 @@ assets = true                   # assets/
 datapack = true                 # data/
 config = true                   # config.toml, see docs/config.md
 
-[provides.wasm]                 # the bundle's modules: wasm/<side>/<name>.wasm
+[provides.modules]              # the bundle's modules: modules/<side>/<name>/
 client = ["hud"]
-server = ["logic", "worldgen"]
+server = ["logic", "machines"]
 
-[provides.native]               # without this table: no native code
-source = true                   # default: src/ is built with rustc
-prebuilt = ["linux-x64", "windows-x64"]   # targets shipped in native/<triple>/
+[provides.native]               # without this table: every module is WASM
+modules = ["server/machines"]   # the modules that run as native libraries
+source = true                   # default: their crates are built with rustc
+prebuilt = ["linux-x64", "windows-x64"]   # targets shipped in native/<triple>/<side>/
 
 [dependencies]
 other = ">=1.2, <2"
@@ -125,8 +126,8 @@ original = "https://…"          # required for port and cleanroom: the mod thi
 Rules the host checks:
 
 - Unknown fields are errors, so typos do not pass silently.
-- `api` must be one the host offers. It also sets the oldest `rustc` that builds the mod's native source: API 1 needs rustc 1.100.1 or newer.
-- WASM modules only on a side the mod runs on. `source = false` needs at least one prebuilt target. Prebuilt targets are `linux-x64`, `linux-arm64`, `windows-x64`, `macos-arm64`, `macos-x64` or their full triples.
+- `api` must be one the host offers (1 or 2). It also sets the oldest `rustc` that builds the mod's source: rustc 1.100.1 or newer. Modules need API 2; a mod of API 1 with `[provides.wasm]` is refused with a pointer here (move the crates to `modules/<side>/<name>/` and list them under `[provides.modules]`).
+- Modules only on a side the mod runs on. `[provides.native] modules` names modules of `[provides.modules]` as `<side>/<name>`. `source = false` needs at least one prebuilt target. Prebuilt targets are `linux-x64`, `linux-arm64`, `windows-x64`, `macos-arm64`, `macos-x64` or their full triples.
 - `[origin]` is required. Ports and cleanroom implementations link the original.
 - The old flat format (`id = …` at the top) is refused with a pointer here.
 
@@ -160,10 +161,10 @@ An official web portal, built into the launcher, serves verified mods. Downloads
 | Dependency check, start stops on problems | ✅ server, integrated server, launcher pop-up before launch | |
 | Datapack tier | JSON blocks, items (weapons, two-handed) and creative tabs | `data/` as datapack `mod/<id>`, more data interfaces |
 | Assets | ✅ resource pack of the mod | |
-| Config | schema, values file, config screen in Melon and the launcher, values for data files, native code and WASM | |
+| Config | schema, values file, config screen in Melon and the launcher, values for data files and modules | |
 | Mods screen | Melon: list, details, config (title and pause menu); launcher: mod page with details and config | |
-| WASM tier | [module API 0.2](docs/api/README.md) on WASI 0.3; client modules in Melon with time and memory limits; server modules as Pumpkin plugins plus the mod's own interfaces | more interfaces as mods need them |
-| Native tier | C ABI, `rustc` build and cache, prebuilt per target | warning and consent with permissions, guidance |
+| Modules | [module API](docs/api/README.md) (client 0.2, server 0.3) on WASI 0.3; client modules in Melon with time and memory limits; server modules in Pumpkin's mod host, with the plugin API when they opt in | more interfaces as mods need them |
+| Native modules | same WIT API as WASM through pumpkin-native-wit, `rustc` build and cache per module, prebuilt per target | warning and consent with permissions, guidance |
 | Permissions | declared and validated | enforced for WASM, shown for native |
 | Mod portal | | verified mods, signing, guidelines above |
 | Other archive formats | | after zip |
@@ -176,9 +177,10 @@ use pumpkin_mod::{PrepareOpts, Side, activate, prepare};
 let opts = PrepareOpts { side: Side::Server, ..PrepareOpts::for_game_dir(game_dir) };
 let report = prepare(&opts, |event| println!("{}: {}", event.id, event.message))?;
 activate(&report.mods);
+// report.mods[..].modules: each module's side, kind (WASM or native) and file, for the host's runtime.
 ```
 
-`activate` and `register_data` come with the default feature `host`, which pulls in `pumpkin-data`. A tool that only reads mods, as the launcher does (manifests, config, dependency check), turns it off with `default-features = false`.
+`activate` registers the mods' data (blocks, items); the host's module runtime loads the modules. `modules_of` finds the prepared modules of an extracted mod again, for a host that loads them apart from `prepare`. `activate` and `register_data` come with the default feature `host`, which pulls in `pumpkin-data`. A tool that only reads mods, as the launcher does (manifests, config, dependency check), turns it off with `default-features = false`.
 
 The [`pumpkin-mod` tool](docs/tool.md) starts, checks and packs mods (`pumpkin-mod new`, `pumpkin-mod pack`). The [example mod](https://github.com/zinedinp/pumpkin-melon-mod-example) shows a finished one.
 

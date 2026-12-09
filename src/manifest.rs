@@ -9,7 +9,12 @@ use std::fmt;
 use thiserror::Error;
 
 /// The newest host API this build offers; `[mod] api` may not be higher.
-pub const HOST_API: u32 = 1;
+/// API 2: modules under `[provides.modules]`, run by the mod host (not as
+/// plugins), as WASM components or native WIT libraries.
+pub const HOST_API: u32 = 2;
+
+/// The oldest host API that has modules (`[provides.modules]`).
+pub const MODULES_API: u32 = 2;
 
 /// Top-level keys of the old flat manifests, to tell them apart.
 const LEGACY_KEYS: [&str; 3] = ["id", "version", "code"];
@@ -24,12 +29,18 @@ pub enum ManifestError {
          (see the pumpkin-mod README)"
     )]
     Legacy,
+    #[error(
+        "melon-mod.toml uses [provides.wasm] of host API 1; list the modules under \
+         [provides.modules], move their crates to modules/<side>/<name>/ and set api = 2 \
+         (see the pumpkin-mod README)"
+    )]
+    Api1Modules,
     #[error("melon-mod.toml: {}", .0.join("; "))]
     Invalid(Vec<String>),
 }
 
 /// `side`: where a mod runs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum Side {
     Client,
@@ -177,17 +188,19 @@ pub struct ModInfo {
     pub permissions: Vec<Permission>,
 }
 
-/// `[provides.wasm]`: the bundle's modules, `wasm/<side>/<name>.wasm`.
+/// `[provides.modules]`: the bundle's code, one crate per module at
+/// `modules/<side>/<name>/`. A module runs as a WASM component unless
+/// `[provides.native] modules` names it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct WasmModules {
+pub struct Modules {
     #[serde(default)]
     pub client: Vec<String>,
     #[serde(default)]
     pub server: Vec<String>,
 }
 
-impl WasmModules {
+impl Modules {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.client.is_empty() && self.server.is_empty()
@@ -200,11 +213,49 @@ impl WasmModules {
     }
 }
 
-/// `[provides.native]`: source in `src/` by default, plus prebuilt targets
-/// in `native/<triple>/`.
+/// How a module runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ModuleKind {
+    /// A WASM component: `modules/<side>/<name>.wasm`, or built from its crate.
+    Wasm,
+    /// A native library against the same WIT: `native/<triple>/<side>/<lib>`,
+    /// or built from its crate. Not sandboxed.
+    Native,
+}
+
+impl ModuleKind {
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Wasm => "wasm",
+            Self::Native => "native",
+        }
+    }
+}
+
+/// One module of `[provides.modules]`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ModuleRef<'a> {
+    pub side: Side,
+    pub name: &'a str,
+    pub kind: ModuleKind,
+}
+
+impl ModuleRef<'_> {
+    /// `<side>/<name>`, as `[provides.native] modules` names it.
+    #[must_use]
+    pub fn path(&self) -> String {
+        format!("{}/{}", self.side.name(), self.name)
+    }
+}
+
+/// `[provides.native]`: which modules run as native libraries, built from
+/// their crates by default, plus prebuilt targets in `native/<triple>/`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Native {
+    /// `<side>/<name>` of modules in `[provides.modules]`.
+    pub modules: Vec<String>,
     #[serde(default = "yes")]
     pub source: bool,
     /// Target aliases or triples (`linux-x64`, `x86_64-pc-windows-msvc`).
@@ -237,9 +288,35 @@ pub struct Provides {
     #[serde(default)]
     pub config: bool,
     #[serde(default)]
-    pub wasm: WasmModules,
+    pub modules: Modules,
     #[serde(default)]
     pub native: Option<Native>,
+}
+
+impl Provides {
+    /// Whether the module `side/name` runs natively.
+    #[must_use]
+    pub fn is_native(&self, side: Side, name: &str) -> bool {
+        self.native.as_ref().is_some_and(|native| {
+            native
+                .modules
+                .iter()
+                .any(|m| m.split_once('/') == Some((side.name(), name)))
+        })
+    }
+
+    /// Every module with its side and kind, client ones first.
+    pub fn modules(&self) -> impl Iterator<Item = ModuleRef<'_>> {
+        self.modules.iter().map(|(side, name)| ModuleRef {
+            side,
+            name,
+            kind: if self.is_native(side, name) {
+                ModuleKind::Native
+            } else {
+                ModuleKind::Wasm
+            },
+        })
+    }
 }
 
 /// A `[dependencies]` entry: `"^1.2"` or `{ version = "^1.2", optional = true }`.
@@ -268,7 +345,10 @@ impl Dependency {
 
     #[must_use]
     pub const fn optional(&self) -> bool {
-        matches!(self, Self::Detailed(DetailedDependency { optional: true, .. }))
+        matches!(
+            self,
+            Self::Detailed(DetailedDependency { optional: true, .. })
+        )
     }
 }
 
@@ -324,11 +404,15 @@ impl Manifest {
     /// Parses and checks a `melon-mod.toml` body.
     pub fn parse(text: &str) -> Result<Self, ManifestError> {
         let manifest: Self = toml::from_str(text).map_err(|e| {
-            let legacy = toml::from_str::<toml::Table>(text).is_ok_and(|t| {
-                !t.contains_key("mod") && LEGACY_KEYS.iter().any(|k| t.contains_key(*k))
-            });
-            if legacy {
+            let table = toml::from_str::<toml::Table>(text).unwrap_or_default();
+            let api1_modules = table
+                .get("provides")
+                .and_then(toml::Value::as_table)
+                .is_some_and(|provides| provides.contains_key("wasm"));
+            if !table.contains_key("mod") && LEGACY_KEYS.iter().any(|k| table.contains_key(*k)) {
                 ManifestError::Legacy
+            } else if api1_modules {
+                ManifestError::Api1Modules
             } else {
                 ManifestError::Toml(e)
             }
@@ -380,8 +464,9 @@ impl Manifest {
         {
             issues.push(format!("[mod] source `{source}`: an https:// link"));
         }
-        self.wasm_issues(&mut issues);
+        self.module_issues(&mut issues);
         if let Some(native) = &self.provides.native {
+            self.native_module_issues(native, &mut issues);
             native_issues(native, &mut issues);
         }
         self.dependency_issues(&mut issues);
@@ -398,22 +483,64 @@ impl Manifest {
         issues
     }
 
-    fn wasm_issues(&self, issues: &mut Vec<String>) {
-        let wasm = &self.provides.wasm;
+    fn module_issues(&self, issues: &mut Vec<String>) {
+        let modules = &self.provides.modules;
         let side = self.info.side;
-        if !wasm.client.is_empty() && !side.on_client() {
-            issues.push(format!("[provides.wasm] client modules on a {} mod", side.name()));
+        let has_code = !modules.is_empty() || self.provides.native.is_some();
+        if has_code && self.info.api < MODULES_API {
+            issues.push(format!(
+                "[mod] api {}: modules need api {MODULES_API}",
+                self.info.api
+            ));
         }
-        if !wasm.server.is_empty() && !side.on_server() {
-            issues.push(format!("[provides.wasm] server modules on a {} mod", side.name()));
+        if !modules.client.is_empty() && !side.on_client() {
+            issues.push(format!(
+                "[provides.modules] client modules on a {} mod",
+                side.name()
+            ));
         }
-        for (list, name) in [(&wasm.client, "client"), (&wasm.server, "server")] {
+        if !modules.server.is_empty() && !side.on_server() {
+            issues.push(format!(
+                "[provides.modules] server modules on a {} mod",
+                side.name()
+            ));
+        }
+        for (list, name) in [(&modules.client, "client"), (&modules.server, "server")] {
             for (i, module) in list.iter().enumerate() {
                 if !is_name(module) {
-                    issues.push(format!("[provides.wasm] {name} module `{module}`: a-z, 0-9, `_`, `-`"));
+                    issues.push(format!(
+                        "[provides.modules] {name} module `{module}`: a-z, 0-9, `_`, `-`"
+                    ));
                 } else if list[..i].contains(module) {
-                    issues.push(format!("[provides.wasm] {name} module `{module}` twice"));
+                    issues.push(format!("[provides.modules] {name} module `{module}` twice"));
                 }
+            }
+        }
+    }
+
+    /// `[provides.native] modules` names modules of `[provides.modules]`, once each.
+    fn native_module_issues(&self, native: &Native, issues: &mut Vec<String>) {
+        if native.modules.is_empty() {
+            issues.push(
+                "[provides.native] modules: name the modules that run natively (`server/<name>`)"
+                    .into(),
+            );
+        }
+        for (i, path) in native.modules.iter().enumerate() {
+            let listed = path.split_once('/').is_some_and(|(side, name)| {
+                let list = match side {
+                    "client" => &self.provides.modules.client,
+                    "server" => &self.provides.modules.server,
+                    _ => return false,
+                };
+                list.iter().any(|m| m == name)
+            });
+            if !listed {
+                issues.push(format!(
+                    "[provides.native] module `{path}`: `client/<name>` or `server/<name>` of [provides.modules]"
+                ));
+            } else if native.modules[..i].contains(path) {
+                issues.push(format!("[provides.native] module `{path}` twice"));
             }
         }
     }
@@ -532,7 +659,7 @@ authors = ["Someone"]
 license = "MIT"
 icon = "icon.png"
 side = "both"
-api = 1
+api = 2
 source = "https://github.com/example/hello"
 permissions = ["fs.write.data", "http.outbound", "sys.env.HOME", "server.remote"]
 
@@ -540,11 +667,12 @@ permissions = ["fs.write.data", "http.outbound", "sys.env.HOME", "server.remote"
 assets = true
 datapack = true
 
-[provides.wasm]
+[provides.modules]
 client = ["hud"]
 server = ["logic", "worldgen"]
 
 [provides.native]
+modules = ["server/logic"]
 prebuilt = ["linux-x64", "x86_64-pc-windows-msvc"]
 
 [dependencies]
@@ -589,7 +717,19 @@ original = "https://example.com/mods/hello"
         let m = Manifest::parse(FULL).unwrap();
         assert_eq!(m.display_name(), "Hello Melon");
         assert_eq!(m.info.permissions.len(), 4);
-        assert_eq!(m.provides.wasm.iter().count(), 3);
+        let kinds: Vec<(Side, &str, ModuleKind)> = m
+            .provides
+            .modules()
+            .map(|r| (r.side, r.name, r.kind))
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                (Side::Client, "hud", ModuleKind::Wasm),
+                (Side::Server, "logic", ModuleKind::Native),
+                (Side::Server, "worldgen", ModuleKind::Wasm),
+            ]
+        );
         let native = m.provides.native.as_ref().unwrap();
         assert!(native.source, "source is the default");
         assert_eq!(
@@ -598,8 +738,16 @@ original = "https://example.com/mods/hello"
         );
         assert!(m.dependencies["extra"].optional());
         assert!(!m.dependencies["other"].optional());
-        assert!(m.dependencies["other"].req().matches(&Version::new(1, 9, 0)));
-        assert!(!m.dependencies["other"].req().matches(&Version::new(2, 0, 0)));
+        assert!(
+            m.dependencies["other"]
+                .req()
+                .matches(&Version::new(1, 9, 0))
+        );
+        assert!(
+            !m.dependencies["other"]
+                .req()
+                .matches(&Version::new(2, 0, 0))
+        );
         assert_eq!(m.origin.ai, Ai::Assisted);
     }
 
@@ -607,6 +755,20 @@ original = "https://example.com/mods/hello"
     fn the_old_flat_format_is_named() {
         let old = "id = \"hello\"\nversion = \"0.1.0\"\ncode = \"source\"\n";
         assert!(matches!(Manifest::parse(old), Err(ManifestError::Legacy)));
+    }
+
+    #[test]
+    fn api_1_modules_are_named() {
+        let old = MINIMAL.replace(
+            "[origin]",
+            "[provides.wasm]\nserver = [\"logic\"]\n\n[origin]",
+        );
+        assert!(matches!(
+            Manifest::parse(&old),
+            Err(ManifestError::Api1Modules)
+        ));
+        // Content alone still reads with api 1.
+        assert!(Manifest::parse(MINIMAL).is_ok());
     }
 
     #[test]
@@ -627,7 +789,10 @@ original = "https://example.com/mods/hello"
             );
         }
         let no_origin = MINIMAL.replace("[origin]\nai = \"none\"\n", "");
-        assert!(matches!(Manifest::parse(&no_origin), Err(ManifestError::Toml(_))));
+        assert!(matches!(
+            Manifest::parse(&no_origin),
+            Err(ManifestError::Toml(_))
+        ));
     }
 
     #[test]
@@ -635,25 +800,67 @@ original = "https://example.com/mods/hello"
         for (from, to, issue) in [
             ("id = \"hello\"", "id = \"Hello\"", "id"),
             ("id = \"hello\"", "id = \"minecraft\"", "game's"),
-            ("api = 1", "api = 9", "api"),
+            ("api = 2", "api = 9", "api"),
+            ("api = 2", "api = 1", "modules need api 2"),
             ("icon = \"icon.png\"", "icon = \"../icon.png\"", "icon"),
-            ("source = \"https://github.com/example/hello\"", "source = \"git@x\"", "source"),
+            (
+                "source = \"https://github.com/example/hello\"",
+                "source = \"git@x\"",
+                "source",
+            ),
             ("side = \"both\"", "side = \"server\"", "client modules"),
-            ("server = [\"logic\", \"worldgen\"]", "server = [\"logic\", \"logic\"]", "twice"),
+            (
+                "server = [\"logic\", \"worldgen\"]",
+                "server = [\"logic\", \"logic\"]",
+                "twice",
+            ),
             ("client = [\"hud\"]", "client = [\"H U D\"]", "module"),
-            ("[provides.native]\n", "[provides.native]\nsource = false\nprebuilt = []\n#", "prebuilt targets"),
+            (
+                "prebuilt = [\"linux-x64\", \"x86_64-pc-windows-msvc\"]",
+                "source = false\nprebuilt = []",
+                "prebuilt targets",
+            ),
+            (
+                "modules = [\"server/logic\"]",
+                "modules = []",
+                "name the modules",
+            ),
+            (
+                "modules = [\"server/logic\"]",
+                "modules = [\"server/hud\"]",
+                "module `server/hud`",
+            ),
+            (
+                "modules = [\"server/logic\"]",
+                "modules = [\"logic\"]",
+                "module `logic`",
+            ),
+            (
+                "modules = [\"server/logic\"]",
+                "modules = [\"server/logic\", \"server/logic\"]",
+                "twice",
+            ),
             ("\"linux-x64\"", "\"wasm\"", "prebuilt `wasm`"),
-            ("\"linux-x64\"", "\"x86_64-unknown-linux-gnu\", \"linux-x64\"", "twice"),
+            (
+                "\"linux-x64\"",
+                "\"x86_64-unknown-linux-gnu\", \"linux-x64\"",
+                "twice",
+            ),
             ("other = ", "hello = ", "itself"),
             ("bad = \"*\"", "other = \"*\"", "both a dependency"),
-            ("original = \"https://example.com/mods/hello\"", "", "original"),
-            ("original = \"https://example.com/mods/hello\"", "original = \"example.com\"", "https"),
+            (
+                "original = \"https://example.com/mods/hello\"",
+                "",
+                "original",
+            ),
+            (
+                "original = \"https://example.com/mods/hello\"",
+                "original = \"example.com\"",
+                "https",
+            ),
         ] {
             let issues = invalid(&full_with(from, to));
-            assert!(
-                issues.iter().any(|i| i.contains(issue)),
-                "{to}: {issues:?}"
-            );
+            assert!(issues.iter().any(|i| i.contains(issue)), "{to}: {issues:?}");
         }
     }
 

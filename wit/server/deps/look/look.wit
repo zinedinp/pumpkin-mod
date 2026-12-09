@@ -1,4 +1,4 @@
-package mod-server:look@0.2.0;
+package mod-server:look@0.3.0;
 
 /// The elements of a look panel line, as Melon draws them.
 ///

@@ -1,19 +1,17 @@
-//! Puts prepared mods into the process: block/item registry, then native
-//! libs. One path for Pumpkin and Melon, so both sides assign the same ids.
+//! Puts prepared mods' data into the process: the block/item registry. One
+//! path for Pumpkin and Melon, so both sides assign the same ids. Modules
+//! (WASM or native) are loaded by the hosts' module runtimes, not here.
 //!
-//! Order is part of the protocol: the ids come from registration order, so
-//! every `data/<ns>/blocks/*.json` of all mods (sorted) goes first, then the
-//! blocks native mods register in `pumpkin_mod_init`. Calling this again
+//! Order is part of the protocol: the ids come from registration order,
+//! every `data/<ns>/blocks/*.json` of all mods, sorted. Calling this again
 //! (integrated server plus client in one process) changes nothing.
 //!
 //! Data files see the config values loaded before (`prepare` or
 //! [`crate::live::load_all`]): `{"$config": "<option>"}` takes the value.
 
-use crate::cabi::{load_native, registered_blocks};
 use crate::prepare::PreparedMod;
-use pumpkin_data::mod_registry::{load_extracted_dir, register_simple_block};
+use pumpkin_data::mod_registry::load_extracted_dir;
 use std::path::{Path, PathBuf};
-use tracing::error;
 
 /// Registers the JSON blocks of already extracted mod folders.
 /// Repeating a folder is a no-op.
@@ -24,23 +22,10 @@ pub fn register_data(extracted: impl IntoIterator<Item = impl AsRef<Path>>) {
     }
 }
 
-/// JSON blocks of all `mods`, then their native libs, then the blocks the
-/// libs registered. Failures are logged; one broken mod does not stop the rest.
+/// [`register_data`] for the folders of `mods`.
 pub fn activate(mods: &[PreparedMod]) {
     let dirs: Vec<PathBuf> = mods.iter().map(|m| m.extracted.clone()).collect();
     register_data(&dirs);
-    for prepared in mods {
-        if let Some(lib) = &prepared.native_lib
-            && let Err(e) = load_native(lib)
-        {
-            error!(target: "pumpkin_mod", "native mod {}: {e}", prepared.manifest.id());
-        }
-    }
-    for block in registered_blocks() {
-        if let Err(e) = register_simple_block(&block.id, &block.name, 5.0, 6.0, true) {
-            error!(target: "pumpkin_mod", "mod block {}: {e:?}", block.id);
-        }
-    }
 }
 
 #[cfg(test)]

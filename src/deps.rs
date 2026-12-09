@@ -44,7 +44,10 @@ impl fmt::Display for Problem {
                 id,
                 dependency,
                 req,
-            } => write!(f, "{id} needs {dependency} {req}, which is not installed or off"),
+            } => write!(
+                f,
+                "{id} needs {dependency} {req}, which is not installed or off"
+            ),
             Self::WrongVersion {
                 id,
                 dependency,
@@ -159,8 +162,12 @@ mod tests {
         );
         let problems = check(&[&lib, &app], Side::Both);
         assert_eq!(problems.len(), 2, "{problems:?}");
-        assert!(matches!(&problems[0], Problem::Missing { dependency, .. } if dependency == "gone"));
-        assert!(matches!(&problems[1], Problem::WrongVersion { dependency, .. } if dependency == "lib"));
+        assert!(
+            matches!(&problems[0], Problem::Missing { dependency, .. } if dependency == "gone")
+        );
+        assert!(
+            matches!(&problems[1], Problem::WrongVersion { dependency, .. } if dependency == "lib")
+        );
     }
 
     #[test]
@@ -169,7 +176,13 @@ mod tests {
         let app = mod_("app", "0.1.0", "both", "[dependencies]\nlib = \"*\"\n");
         assert_eq!(check(&[&lib, &app], Side::Server), []);
         let problems = check(&[&lib, &app], Side::Client);
-        assert!(matches!(&problems[..], [Problem::WrongSide { side: Side::Client, .. }]));
+        assert!(matches!(
+            &problems[..],
+            [Problem::WrongSide {
+                side: Side::Client,
+                ..
+            }]
+        ));
     }
 
     #[test]
@@ -178,7 +191,11 @@ mod tests {
         let app = mod_("app", "0.1.0", "both", "[incompatible]\nbad = \"<2\"\n");
         let problems = check(&[&bad, &app, &app], Side::Both);
         assert!(problems.contains(&Problem::Duplicate { id: "app".into() }));
-        assert!(problems.iter().any(|p| matches!(p, Problem::Incompatible { .. })));
+        assert!(
+            problems
+                .iter()
+                .any(|p| matches!(p, Problem::Incompatible { .. }))
+        );
         // Only on the client do they meet.
         assert!(check(&[&bad, &app], Side::Server).is_empty());
     }

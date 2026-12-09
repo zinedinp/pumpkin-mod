@@ -1,6 +1,6 @@
 # Config
 
-> Early alpha: Melon and the launcher show the config screen; data files, native code and WASM modules read the values.
+> Early alpha: Melon and the launcher show the config screen; data files and modules (WASM or native) read the values.
 
 A mod describes its options in `config.toml`; the host draws the config screen from it, in the launcher and in game, and stores the values. A mod writes no UI code, and every mod's config looks and works the same.
 
@@ -107,32 +107,19 @@ In a data file (`data/**/*.json`), `{"$config": "<option id>"}` stands for the o
 
 The host reads data files at start, so such options take `apply = "restart"`. A reference to an option that does not exist is an error when packing.
 
-### Native
+### Modules
 
-The host vtable has four more slots after `register_block`. Each takes the mod id and the option id as UTF-8 buffers (pointer and length) and returns `0` on success:
-
-| Slot | Reads |
-| --- | --- |
-| `config_bool(id, key, *mut bool)` | a `bool` option |
-| `config_int(id, key, *mut i64)` | an `int` option |
-| `config_float(id, key, *mut f64)` | a `float` option |
-| `config_text(id, key, out, cap, *mut usize len)` | any option as text, list entries one per line |
-
-Other codes: `1` a null pointer, `2` no such mod or option, `3` the option holds another type, `4` `out` is too small (`len` holds the size needed). A mod built for an older host checks `size` before calling a slot. Values can be read at any time, from any thread.
-
-### WASM
-
-Server modules (plugin API 0.2) import the interface `mod-config`. `get` returns the value of an option, or none when the option does not exist:
+Client and server modules import the interface `config` (`mod-client:config`, `mod-server:config`). `get` returns the value of an option of the module's own mod, or none when the option does not exist; native modules call the same interface.
 
 ```rust
-use pumpkin_plugin_api_v0_2::host::mod_config::{Value, get};
+use pumpkin_mod_server::config::{Value, get};
 
 if let Some(Value::Float(hardness)) = get("hardness") {
     // ...
 }
 ```
 
-`Value` is `boolean`, `integer`, `float`, `text` (also choices, colours and keys), or a list: `texts`, `integers`, `floats`. The host knows a module's mod by its file in `plugins/`, so a plain plugin gets none. Modules on the client follow with client WASM.
+`Value` is `boolean`, `integer`, `float`, `text` (also choices, colours and keys), or a list: `texts`, `integers`, `floats`. The host knows a module's mod because it loads the module itself. See the module API's [client](api/client/config.md) and [server](api/server/config.md) pages.
 
 ## Status
 
@@ -143,8 +130,7 @@ if let Some(Value::Float(hardness)) = get("hardness") {
 | Config screen in Melon (Mods screen, title and pause menu) | Done; images show in the option's tooltip |
 | Config screen in the launcher (a mod's page) | Done; numbers step with -/+ instead of a slider, keys are typed by name, images not shown |
 | Data files reading values (`$config`) | Done; read at start |
-| Native code reading values (host vtable) | Done |
-| WASM reading values (`mod-config`, plugin API 0.2) | Done; server modules |
+| Modules reading values (`config`), WASM and native | Done; client and server |
 
 ## See also
 

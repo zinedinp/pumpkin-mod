@@ -55,7 +55,7 @@ pub const fn host_triple() -> &'static str {
 /// How to compile a requested rustc triple on this host.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CompilePlan<'a> {
-    /// Build `compile`, install under `native/<dest>/`.
+    /// Build `compile`, install under `native/<dest>/<side>/`.
     Native { compile: &'a str, dest: &'a str },
     /// Build the wasm target.
     Wasm { compile: &'a str },
@@ -118,10 +118,10 @@ pub fn resolve_target(name: &str) -> Option<&'static str> {
         .map(|t| t.triple)
 }
 
-/// File name of a cdylib for `id` on `triple`.
+/// File name of a cdylib named `name` (a module's crate) on `triple`.
 #[must_use]
-pub fn lib_file_name(id: &str, triple: &str) -> String {
-    let stem = id.replace('-', "_");
+pub fn lib_file_name(name: &str, triple: &str) -> String {
+    let stem = name.replace('-', "_");
     if triple.contains("windows") {
         format!("{stem}.dll")
     } else if triple.contains("apple") {
@@ -142,7 +142,11 @@ pub fn is_wasm(triple: &str) -> bool {
 #[must_use]
 pub fn wasm_triple(crate_dir: &std::path::Path) -> &'static str {
     let manifest = std::fs::read_to_string(crate_dir.join("Cargo.toml")).unwrap_or_default();
-    let v0_2 = ["pumpkin-mod-client", "pumpkin-mod-server", "pumpkin-plugin-api-v0_2"];
+    let v0_2 = [
+        "pumpkin-mod-client",
+        "pumpkin-mod-server",
+        "pumpkin-plugin-api-v0_2",
+    ];
     if v0_2.iter().any(|name| manifest.contains(name)) {
         "wasm32-wasip3"
     } else {
@@ -153,7 +157,10 @@ pub fn wasm_triple(crate_dir: &std::path::Path) -> &'static str {
 /// The oldest rustc per host API (`[mod] api`) that mod source must build
 /// with. Separate from this crate's own `rust-version`, which follows the
 /// hosts' toolchains.
-const API_RUSTC: [(u32, semver::Version); 1] = [(1, semver::Version::new(1, 100, 1))];
+const API_RUSTC: [(u32, semver::Version); 2] = [
+    (1, semver::Version::new(1, 100, 1)),
+    (2, semver::Version::new(1, 100, 1)),
+];
 
 /// The oldest rustc that builds a mod written for `api`.
 #[must_use]

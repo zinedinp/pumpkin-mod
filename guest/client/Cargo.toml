@@ -1,19 +1,19 @@
 [package]
 name = "pumpkin-mod-client"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.100.1"
 license = "MIT OR Apache-2.0"
 publish = false
-description = "Guest side of the zip-mod client API (wit/client): the bindings, the module trait and helpers for Melon client modules."
+description = "Guest side of the zip-mod client API (wit/client): the bindings, the module trait and helpers for Melon client modules. Builds as a WASM component or a native WIT library."
 
-# Its own workspace: it builds for wasm32-wasip3, apart from pumpkin-mod.
+# Its own workspace: it builds for wasm32-wasip3 and native targets, apart from pumpkin-mod.
 [workspace]
 
 [dependencies]
 # No `macros`: the bindings are generated ahead (src/generated/), so mods
 # don't build the macro. Keep the version in step with pumpkin-mod's generator.
-wit-bindgen = { version = "0.63", default-features = false, features = ["realloc", "async", "std", "bitflags"] }
+wit-bindgen = { version = "0.64", default-features = false, features = ["realloc", "async", "std", "bitflags"] }
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }

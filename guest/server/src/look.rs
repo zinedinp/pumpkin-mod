@@ -1,5 +1,5 @@
-//! Look panel lines only the server knows (`wit/server/look`). The host
-//! handles the `melon:look` channel and asks every provider.
+//! Look panel lines only the server knows (`wit/server/deps/look`). The
+//! host handles the `melon:look` channel and asks every provider.
 //!
 //! Client counterpart: the look panel rules (`docs/look-panel.md`).
 
@@ -34,7 +34,7 @@ macro_rules! register_look {
                 }
             }
 
-            $crate::look::wit::export!(LookProvider with_types_in $crate::look::wit);
+    $crate::look::wit::export!(LookProvider with_types_in $crate::look::wit);
         };
     };
 }
