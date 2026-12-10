@@ -1,4 +1,4 @@
-//! A server's side of the zip mods: its settings (`config/mods.toml`) and
+//! A server's side of the zip mods: its settings (`mods.toml`) and
 //! the start, which prepares the mods and registers their data before the
 //! worlds load.
 
@@ -8,7 +8,7 @@ use crate::prepare::{PrepareOpts, PreparedMod, prepare};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-/// The server's zip-mod settings, `config/mods.toml`.
+/// The server's zip-mod settings, `mods.toml` beside Pumpkin's `pumpkin.toml`.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(default)]
 pub struct ModsConfig {
@@ -32,15 +32,15 @@ impl Default for ModsConfig {
 }
 
 impl ModsConfig {
-    /// The file in the server's config folder.
+    /// The file in the server's folder.
     pub const FILE: &str = "mods.toml";
 
-    /// Reads `<config_dir>/mods.toml`, and writes the defaults there when it
+    /// Reads `<dir>/mods.toml`, and writes the defaults there when it
     /// is missing. A file that does not read gives the defaults and a
     /// warning.
     #[must_use]
-    pub fn load(config_dir: &Path) -> Self {
-        let path = config_dir.join(Self::FILE);
+    pub fn load(dir: &Path) -> Self {
+        let path = dir.join(Self::FILE);
         match std::fs::read_to_string(&path) {
             Ok(text) => toml::from_str(&text).unwrap_or_else(|e| {
                 tracing::warn!("{}: {e}; using the defaults", path.display());
@@ -51,7 +51,7 @@ impl ModsConfig {
                 let written = toml::to_string(&config)
                     .map_err(|e| e.to_string())
                     .and_then(|text| {
-                        std::fs::create_dir_all(config_dir)
+                        std::fs::create_dir_all(dir)
                             .and_then(|()| std::fs::write(&path, text))
                             .map_err(|e| e.to_string())
                     });
