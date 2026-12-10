@@ -110,7 +110,11 @@ mod tests {
     #[test]
     fn a_partial_file_keeps_the_other_defaults() {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join(ModsConfig::FILE), "compile_source = false\n").unwrap();
+        std::fs::write(
+            dir.path().join(ModsConfig::FILE),
+            "compile_source = false\n",
+        )
+        .unwrap();
         let config = ModsConfig::load(dir.path());
         assert!(config.enabled && !config.compile_source);
         assert_eq!(config.dir, PathBuf::from("./mods"));

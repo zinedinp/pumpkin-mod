@@ -14,6 +14,7 @@ pub mod live;
 pub mod manifest;
 pub mod pack;
 pub mod prepare;
+pub mod proto;
 #[cfg(feature = "host")]
 pub mod registry;
 pub mod sdk;
@@ -24,8 +25,6 @@ pub mod wit;
 
 #[cfg(feature = "host")]
 pub use activate::{activate, register_data};
-#[cfg(feature = "host")]
-pub use server::{ModsConfig, prepare_server};
 pub use config::{CONFIG_SCHEMA, ConfigError, ConfigSchema, values_path};
 pub use deps::Problem;
 pub use error::ModError;
@@ -39,6 +38,8 @@ pub use prepare::{
     PrepareEvent, PrepareOpts, PrepareReport, PreparedMod, PreparedModule, TimedStep,
     content_issues, extracted_mods, list_mods, modules_of, prepare, save_state,
 };
+#[cfg(feature = "host")]
+pub use server::{ModsConfig, prepare_server};
 pub use target::{
     CompilePlan, TARGETS, cargo_target_var, compile_plan, host_triple, lib_file_name, min_rustc,
     resolve_target, rustc_version,

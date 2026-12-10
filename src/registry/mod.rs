@@ -22,6 +22,7 @@
 //   only a log line. Bedrock network ids for mod states are the raw id.
 
 mod item;
+pub mod movement;
 
 pub use item::{ItemError, WeaponSpec, register_item_json};
 pub use pumpkin_data::extra::{Full, ItemTraits};
@@ -336,10 +337,8 @@ pub fn load_extracted_dir(dir: &Path) {
         }
     }
     for path in data_files(dir, "movements") {
-        let registered = read_data_file::<pumpkin_data::mod_movement::MovementSpec>(&path)
-            .and_then(|spec| {
-                pumpkin_data::mod_movement::register_movement(spec).map_err(|e| format!("{e:?}"))
-            });
+        let registered = read_data_file::<movement::MovementSpec>(&path)
+            .and_then(|spec| movement::register_movement(spec).map_err(|e| format!("{e:?}")));
         if let Err(e) = registered {
             tracing::warn!("mod movement {}: {e}", path.display());
         }
