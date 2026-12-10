@@ -14,6 +14,8 @@ pub mod live;
 pub mod manifest;
 pub mod pack;
 pub mod prepare;
+#[cfg(feature = "host")]
+pub mod registry;
 pub mod sdk;
 pub mod target;
 pub mod wit;

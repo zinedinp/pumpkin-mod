@@ -10,13 +10,12 @@
 //! [`crate::live::load_all`]): `{"$config": "<option>"}` takes the value.
 
 use crate::prepare::PreparedMod;
-use pumpkin_data::mod_registry::load_extracted_dir;
+use crate::registry::load_extracted_dir;
 use std::path::{Path, PathBuf};
 
 /// Registers the JSON blocks of already extracted mod folders.
 /// Repeating a folder is a no-op.
 pub fn register_data(extracted: impl IntoIterator<Item = impl AsRef<Path>>) {
-    pumpkin_data::mod_registry::set_json_hook(crate::live::resolve_file);
     for dir in extracted {
         load_extracted_dir(dir.as_ref());
     }
