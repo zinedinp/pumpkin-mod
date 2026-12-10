@@ -224,3 +224,47 @@ fn quote_path(path: &syn::Path) -> String {
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{BindgenConfig, ImportMode};
+
+    #[test]
+    fn concurrent_option_is_rejected() {
+        let parsed = syn::parse_str::<BindgenConfig>(
+            r#"{ path: "wit", world: "w", store_data: S, concurrent: false }"#,
+        );
+        assert_eq!(
+            parsed.err().map(|e| e.to_string()).as_deref(),
+            Some("unknown bindgen option `concurrent`")
+        );
+    }
+
+    #[test]
+    fn import_modes_parse() {
+        let parsed = syn::parse_str::<BindgenConfig>(
+            r#"{
+                path: "wit/server",
+                world: "mod-server:module/module",
+                store_data: crate::state::Host,
+                imports: { default: trappable, "a:b/c.f": async | store },
+            }"#,
+        );
+        assert!(parsed.is_ok_and(|config| {
+            config.path == "wit/server"
+                && config.world == "mod-server:module/module"
+                && config.store_data == "crate::state::Host"
+                && config.default_import
+                    == ImportMode {
+                        trappable: true,
+                        ..ImportMode::default()
+                    }
+                && config.imports.get("a:b/c.f")
+                    == Some(&ImportMode {
+                        is_async: true,
+                        with_store: true,
+                        trappable: false,
+                    })
+        }));
+    }
+}

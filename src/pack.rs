@@ -61,7 +61,7 @@ pub fn pack_dir(dir: &Path, out: &Path, triples: &[&str]) -> Result<Vec<PackStep
                     if !crate_dir.join("Cargo.toml").is_file() {
                         continue;
                     }
-                    let compile = crate::target::wasm_triple(&crate_dir);
+                    let compile = crate::target::WASM_TRIPLE;
                     let started = Instant::now();
                     let artifact = compile_crate(&crate_dir, name, compile)?;
                     let millis = started.elapsed().as_millis();
@@ -112,7 +112,7 @@ pub fn default_targets(manifest: &Manifest) -> Vec<&'static str> {
         .modules()
         .any(|m| m.kind == ModuleKind::Wasm)
     {
-        targets.push("wasm32-wasip3");
+        targets.push(crate::target::WASM_TRIPLE);
     }
     targets
 }

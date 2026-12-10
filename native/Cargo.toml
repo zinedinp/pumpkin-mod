@@ -15,15 +15,13 @@ exclude = ["macro"]
 doctest = false
 
 [dependencies]
-object = { version = "0.41.1", default-features = false, features = [
+object = { version = "0.40.0", default-features = false, features = [
     "read_core",
     "elf",
     "macho",
     "pe",
 ] }
 pumpkin-mod-native-macro = { path = "macro" }
-# The rest of the native WIT runtime, which the generated code calls as `::pumpkin_native_wit`.
-pumpkin-native-wit = { git = "https://github.com/zinedinp/Pumpkin", branch = "mod-zip" }
 wasmtime = { version = "51.0.0", default-features = false, features = [
     "runtime",
     "component-model",
@@ -36,6 +34,11 @@ wasmtime = { version = "51.0.0", default-features = false, features = [
     "threads",
     "std",
 ] }
+
+[dev-dependencies]
+# The rest of the native WIT runtime, which the generated code calls as `::pumpkin_native_wit`;
+# a crate using `bindgen!` depends on it itself.
+pumpkin-native-wit = { git = "https://github.com/zinedinp/Pumpkin", branch = "mod-zip" }
 
 # The Pumpkin workspace's lints, which this code was written against.
 [lints.clippy]

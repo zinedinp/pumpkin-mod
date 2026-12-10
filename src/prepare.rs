@@ -2,7 +2,7 @@ use crate::deps;
 use crate::error::ModError;
 use crate::manifest::{Manifest, ModsState, ModuleKind, ModuleRef, Side};
 use crate::pack::compile_crate;
-use crate::target::{host_triple, is_wasm, lib_file_name, min_rustc, rustc_version, wasm_triple};
+use crate::target::{host_triple, is_wasm, lib_file_name, min_rustc, rustc_version, WASM_TRIPLE};
 use sha2::{Digest, Sha256};
 use std::fs::File;
 use std::io::{Read, Write};
@@ -403,7 +403,7 @@ fn locate(
             if built.is_file() {
                 Location::Ready(built)
             } else if has_crate {
-                let triple = wasm_triple(&crate_dir);
+                let triple = WASM_TRIPLE;
                 Location::Build {
                     dest_dir: cache(triple),
                     crate_dir,

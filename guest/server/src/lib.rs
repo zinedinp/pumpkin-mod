@@ -27,7 +27,7 @@
 
 /// The Pumpkin plugin API (`pumpkin:plugin@0.2.0`), forwarded.
 #[cfg(feature = "plugin")]
-pub use pumpkin_plugin_api_v0_2 as plugin;
+pub use pumpkin_plugin_api as plugin;
 
 /// The generated bindings of `wit/server` (world `module`).
 /// GENERATED ahead by pumpkin-mod's `tests/guest_bindings.rs`; not linted.

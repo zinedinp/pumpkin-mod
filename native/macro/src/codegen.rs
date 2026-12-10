@@ -2371,3 +2371,84 @@ fn default_native_value(resolve: &Resolve, ty: &Type) -> String {
         },
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use wit_parser::Resolve;
+
+    use super::Opts;
+
+    const WORLD: &str = r"
+        package test:resources@0.1.0;
+
+        interface things {
+            resource thing {
+                get: func() -> u32;
+            }
+            make: func(n: u32) -> thing;
+            peek: func(t: borrow<thing>) -> u32;
+        }
+
+        world host {
+            use things.{thing};
+            import things;
+            export inspect: func(t: borrow<thing>) -> u32;
+            export swap: func(t: thing) -> thing;
+        }
+    ";
+
+    fn generate() -> anyhow::Result<String> {
+        let mut resolve = Resolve::new();
+        let pkg = resolve.push_str("world.wit", WORLD)?;
+        let world = resolve.select_world(&[pkg], Some("host"))?;
+        Opts {
+            store_data: "crate::HostState".to_string(),
+            ..Opts::default()
+        }
+        .generate(&mut resolve, world)
+    }
+
+    #[test]
+    fn calls_the_sequential_helpers() -> anyhow::Result<()> {
+        let code = generate()?;
+        for helper in [
+            "::pumpkin_mod_native::with_active_store::<crate::HostState, _>(\"test:resources/things@0.1.0#make\"",
+            "::pumpkin_mod_native::install_store(&mut store)",
+            "::pumpkin_mod_native::handle_is_borrow(rep as u32)",
+            "::pumpkin_mod_native::handle_to_rep(",
+            "::pumpkin_mod_native::rep_to_handle(",
+            "::pumpkin_mod_native::rep_to_borrow_handle(",
+            "pub fn call_inspect(&self, mut store: ::pumpkin_native_wit::wasmtime::StoreContextMut<'_, crate::HostState>",
+            "set_resolver(__wit_import_resolver, ::core::ptr::null_mut())",
+        ] {
+            assert!(code.contains(helper), "missing `{helper}`");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn leaves_out_the_concurrent_runtime() -> anyhow::Result<()> {
+        let code = generate()?;
+        for gone in [
+            "concurrent",
+            "Concurrent",
+            "tagged_handle",
+            "__bridge",
+            "__PLUGIN_ID",
+            "::pumpkin_native_wit::with_active_store",
+            "::pumpkin_native_wit::install_store",
+            "::pumpkin_native_wit::handle_",
+            "::pumpkin_native_wit::rep_to_",
+        ] {
+            assert!(!code.contains(gone), "still has `{gone}`");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn output_is_rust() -> anyhow::Result<()> {
+        let code = generate()?;
+        assert!(code.parse::<proc_macro2::TokenStream>().is_ok());
+        Ok(())
+    }
+}

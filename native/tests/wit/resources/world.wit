@@ -1,0 +1,22 @@
+package test:resources@0.1.0;
+
+/// Imported resources: the real worlds have none, so this covers the generated handle code.
+interface things {
+    resource thing {
+        constructor(n: u32);
+        get: func() -> u32;
+        merge: static func(a: borrow<thing>, b: thing) -> thing;
+    }
+
+    make: func(n: u32) -> thing;
+    peek: func(t: borrow<thing>) -> u32;
+    all: func() -> list<thing>;
+}
+
+world host {
+    use things.{thing};
+    import things;
+
+    export inspect: func(t: borrow<thing>) -> u32;
+    export swap: func(t: thing) -> option<thing>;
+}

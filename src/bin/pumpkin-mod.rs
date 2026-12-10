@@ -280,10 +280,10 @@ fn run_link(args: &[String]) -> Result<(), Failure> {
     }
     let pumpkin = args.option("--pumpkin").map(Path::new);
     if let Some(pumpkin) = pumpkin
-        && !pumpkin.join("crates/pumpkin-plugin-api-v0_2").is_dir()
+        && !pumpkin.join("crates/pumpkin-plugin-api").is_dir()
     {
         return Err(Failure::Failed(format!(
-            "{} is no Pumpkin checkout (no crates/pumpkin-plugin-api-v0_2)",
+            "{} is no Pumpkin checkout (no crates/pumpkin-plugin-api)",
             pumpkin.display()
         )));
     }

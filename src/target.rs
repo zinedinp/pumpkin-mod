@@ -30,7 +30,7 @@ pub const TARGETS: &[Target] = &[
     },
     Target {
         alias: "wasm",
-        triple: "wasm32-wasip3",
+        triple: WASM_TRIPLE,
     },
 ];
 
@@ -136,23 +136,9 @@ pub fn is_wasm(triple: &str) -> bool {
     triple.starts_with("wasm32")
 }
 
-/// The WASI target a module crate builds for: `wasm32-wasip3` when it uses
-/// API 0.2 (the mod API's guest crates or plugin API 0.2, async component
-/// model), else `wasm32-wasip2` (plugin API 0.1).
-#[must_use]
-pub fn wasm_triple(crate_dir: &std::path::Path) -> &'static str {
-    let manifest = std::fs::read_to_string(crate_dir.join("Cargo.toml")).unwrap_or_default();
-    let v0_2 = [
-        "pumpkin-mod-client",
-        "pumpkin-mod-server",
-        "pumpkin-plugin-api-v0_2",
-    ];
-    if v0_2.iter().any(|name| manifest.contains(name)) {
-        "wasm32-wasip3"
-    } else {
-        "wasm32-wasip2"
-    }
-}
+/// The WASI target every WASM module builds for: the mod API's guest crates
+/// and Pumpkin's plugin API both use the async component model (WASI 0.3).
+pub const WASM_TRIPLE: &str = "wasm32-wasip3";
 
 /// The oldest rustc per host API (`[mod] api`) that mod source must build
 /// with. Separate from this crate's own `rust-version`, which follows the

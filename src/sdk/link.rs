@@ -9,7 +9,7 @@ use super::ModuleCrate;
 
 /// The git source the guest crates come from.
 pub const PUMPKIN_MOD_GIT: &str = "https://github.com/zinedinp/pumpkin-mod";
-/// The git source of `pumpkin-plugin-api-v0_2` (server modules).
+/// The git source of `pumpkin-plugin-api` (server modules).
 pub const PUMPKIN_GIT: &str = "https://github.com/zinedinp/Pumpkin";
 
 const BEGIN: &str = "# pumpkin-mod link: local checkouts. `pumpkin-mod unlink` removes this block.";
@@ -20,7 +20,7 @@ const END: &str = "# end of pumpkin-mod link";
 pub struct Checkouts<'a> {
     /// A pumpkin-mod checkout (has `guest/`).
     pub pumpkin_mod: &'a Path,
-    /// A Pumpkin checkout (has `crates/pumpkin-plugin-api-v0_2`), for server
+    /// A Pumpkin checkout (has `crates/pumpkin-plugin-api`), for server
     /// modules that use the plugin API.
     pub pumpkin: Option<&'a Path>,
 }
@@ -66,14 +66,14 @@ pub fn link_block(manifest: &str, crate_dir: &Path, checkouts: Checkouts<'_>) ->
     }
     // The server guest crate forwards the plugin API with its feature
     // `plugin`: patch it with it.
-    let plugin = uses(manifest, "pumpkin-plugin-api-v0_2")
+    let plugin = uses(manifest, "pumpkin-plugin-api")
         || (uses(manifest, "pumpkin-mod-server") && manifest.contains("\"plugin\""));
     if let Some(pumpkin) = checkouts.pumpkin
         && plugin
     {
-        let dir = path(pumpkin.join("crates").join("pumpkin-plugin-api-v0_2"));
+        let dir = path(pumpkin.join("crates").join("pumpkin-plugin-api"));
         block.push(format!("[patch.\"{PUMPKIN_GIT}\"]"));
-        block.push(format!("pumpkin-plugin-api-v0_2 = {{ path = \"{dir}\" }}"));
+        block.push(format!("pumpkin-plugin-api = {{ path = \"{dir}\" }}"));
     }
     if block.len() == 1 {
         return None;
@@ -289,7 +289,7 @@ mod tests {
             ),
             "{block}"
         );
-        assert!(block.contains("pumpkin-plugin-api-v0_2 = { path = \"../../../../../Pumpkin/crates/pumpkin-plugin-api-v0_2\" }"), "{block}");
+        assert!(block.contains("pumpkin-plugin-api = { path = \"../../../../../Pumpkin/crates/pumpkin-plugin-api\" }"), "{block}");
         // Without the plugin API, nothing of Pumpkin is used.
         let own = SERVER.replace(", \"plugin\"", "");
         let block = link_block(&own, dir, checkouts(Some(Path::new("/work/Pumpkin")))).unwrap();
