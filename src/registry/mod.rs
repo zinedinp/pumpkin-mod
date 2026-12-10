@@ -368,7 +368,10 @@ mod tests {
         assert!(BlockStateId::new(block.default_state.id.as_u16()).is_some());
         assert_eq!(Block::from_id(block.id).name, "hello:stealframe");
         assert!(block.default_state.is_solid_render() && !block.default_state.is_air());
-        assert_eq!(register_block("hello:stealframe", &spec).unwrap().id, block.id);
+        assert_eq!(
+            register_block("hello:stealframe", &spec).unwrap().id,
+            block.id
+        );
         assert_eq!(register_block("", &spec), Err(RegisterError::EmptyId));
     }
 

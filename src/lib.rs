@@ -17,11 +17,15 @@ pub mod prepare;
 #[cfg(feature = "host")]
 pub mod registry;
 pub mod sdk;
+#[cfg(feature = "host")]
+pub mod server;
 pub mod target;
 pub mod wit;
 
 #[cfg(feature = "host")]
 pub use activate::{activate, register_data};
+#[cfg(feature = "host")]
+pub use server::{ModsConfig, prepare_server};
 pub use config::{CONFIG_SCHEMA, ConfigError, ConfigSchema, values_path};
 pub use deps::Problem;
 pub use error::ModError;
