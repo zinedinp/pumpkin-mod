@@ -922,10 +922,6 @@ impl Generator {
         out.push_str("}) }\n}\n");
     }
 
-    #[expect(
-        clippy::too_many_lines,
-        reason = "Emits one import wrapper whose generated code is a single template"
-    )]
     fn emit_import_cabi_wrapper(
         &self,
         out: &mut String,
@@ -968,7 +964,7 @@ impl Generator {
                     self.world_id,
                     &self.sizes,
                     func,
-                    args.clone(),
+                    args,
                     helper_name.to_string(),
                 )
             } else {
@@ -977,7 +973,7 @@ impl Generator {
                     self.world_id,
                     &self.sizes,
                     func,
-                    args.clone(),
+                    args,
                     helper_name.to_string(),
                 )
             };
@@ -1668,8 +1664,7 @@ impl ExportPointer {
         let ret = sig
             .results
             .first()
-            .map(|t| format!(" -> {}", abi_gen::wasm_type_rust(*t)))
-            .unwrap_or_default();
+            .map_or_default(|t| format!(" -> {}", abi_gen::wasm_type_rust(*t)));
 
         let post_return = wit_bindgen_core::abi::guest_export_needs_post_return(resolve, func)
             .then(|| {

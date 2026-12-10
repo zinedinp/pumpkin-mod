@@ -59,8 +59,7 @@ pub fn world_wit_name(resolve: &Resolve, world: WorldId) -> String {
     let world = &resolve.worlds[world];
     let package = world
         .package
-        .map(|id| resolve.packages[id].name.to_string())
-        .unwrap_or_default();
+        .map_or_default(|id| resolve.packages[id].name.to_string());
     format!("{package}/{}", world.name)
 }
 
