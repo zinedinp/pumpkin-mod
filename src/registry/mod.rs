@@ -12,8 +12,9 @@
 //   (mineable/needs_tool), block entities. A block drops itself: the server
 //   does not load mods' datapacks, so their loot tables and recipes are not
 //   read.
-// - Caps (`extra::BLOCK_CAP`, `STATE_CAP`, `ITEM_CAP`) are fixed; `Full` is
-//   only a log line. Bedrock network ids for mod states are the raw id.
+// - Caps (`extra::BLOCK_CAP`, `STATE_CAP`: 4096, `ITEM_CAP`: 4352) are
+//   fixed; `Full` is only a log line. Bedrock network ids for mod states are
+//   the raw id, which Bedrock clients do not know.
 
 mod item;
 pub mod movement;
@@ -250,9 +251,9 @@ pub fn register_block(id: &str, spec: &BlockSpec) -> Result<&'static Block, Regi
             states: std::slice::from_ref(state),
             flammable: None,
             experience: None,
-            loot_table: spec.drops.then(|| {
-                &*Box::leak(format!("{namespace}:blocks/{path}").into_boxed_str())
-            }),
+            loot_table: spec
+                .drops
+                .then(|| &*Box::leak(format!("{namespace}:blocks/{path}").into_boxed_str())),
             property_slots: &[],
         }));
         HINTS
