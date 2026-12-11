@@ -3,7 +3,8 @@
 //! A server module implements [`Module`] and exports it with
 //! [`register_module!`]; Pumpkin's mod host then calls it once per server
 //! tick. It reads its mod's [`config`] and, with the feature `look`, adds
-//! look panel lines ([`look`]).
+//! look panel lines ([`look`]). It talks to its client modules over its
+//! mod's channels ([`channels`]).
 //!
 //! With the feature `plugin`, the module may use the Pumpkin plugin API as
 //! well ([`plugin`]: events, commands, the world): implement
@@ -45,6 +46,8 @@ pub mod config {
 
 #[cfg(feature = "look")]
 pub mod look;
+
+pub mod channels;
 
 // With `plugin`, `plugin::register_plugin!` exports these.
 #[cfg(all(not(target_family = "wasm"), not(feature = "plugin")))]
@@ -100,6 +103,8 @@ macro_rules! register_module {
                 ::std::boxed::Box::new(<$module as ::core::default::Default>::default())
             }
 
+            // The WIT makes `init` and `shutdown` async; the module's are not.
+            #[allow(clippy::unused_async_trait_impl)]
             impl $crate::wit::exports::mod_server::module::lifecycle::Guest for ServerModule {
                 async fn init() -> ::core::result::Result<(), ::std::string::String> {
                     $crate::runtime::with(make, $crate::Module::init)

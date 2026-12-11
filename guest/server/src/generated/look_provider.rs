@@ -101,6 +101,9 @@ pub mod mod_server {
                 Hearts(Hearts),
                 /// Empty width in GUI pixels.
                 Space(u32),
+                /// A GUI sprite (`minecraft:hud/heart/full`, `glance:check`),
+                /// 9 by 9 pixels.
+                Icon(_rt::String),
             }
             impl ::core::fmt::Debug for Element {
                 fn fmt(
@@ -125,6 +128,9 @@ pub mod mod_server {
                         }
                         Element::Space(e) => {
                             f.debug_tuple("Element::Space").field(e).finish()
+                        }
+                        Element::Icon(e) => {
+                            f.debug_tuple("Element::Icon").field(e).finish()
                         }
                     }
                 }
@@ -244,42 +250,42 @@ pub mod exports {
                                     })
                                     .await
                             };
-                            let (result18_0, result18_1, result18_2, result18_3) = match result2 {
+                            let (result19_0, result19_1, result19_2, result19_3) = match result2 {
                                 Some(e) => {
                                     let Answer { order: order3, lines: lines3 } = e;
-                                    let vec17 = lines3;
-                                    let len17 = vec17.len();
-                                    let layout17 = _rt::alloc::Layout::from_size_align(
-                                            vec17.len() * (2 * ::core::mem::size_of::<*const u8>()),
+                                    let vec18 = lines3;
+                                    let len18 = vec18.len();
+                                    let layout18 = _rt::alloc::Layout::from_size_align(
+                                            vec18.len() * (2 * ::core::mem::size_of::<*const u8>()),
                                             ::core::mem::size_of::<*const u8>(),
                                         )
                                         .unwrap();
-                                    let (result17, _cleanup17) = wit_bindgen::rt::Cleanup::new(
-                                        layout17,
+                                    let (result18, _cleanup18) = wit_bindgen::rt::Cleanup::new(
+                                        layout18,
                                     );
-                                    cleanup_list.extend(_cleanup17);
-                                    for (i, e) in vec17.into_iter().enumerate() {
-                                        let base = result17
+                                    cleanup_list.extend(_cleanup18);
+                                    for (i, e) in vec18.into_iter().enumerate() {
+                                        let base = result18
                                             .add(i * (2 * ::core::mem::size_of::<*const u8>()));
                                         {
-                                            let vec16 = e;
-                                            let len16 = vec16.len();
-                                            let layout16 = _rt::alloc::Layout::from_size_align(
-                                                    vec16.len() * (8 * ::core::mem::size_of::<*const u8>()),
+                                            let vec17 = e;
+                                            let len17 = vec17.len();
+                                            let layout17 = _rt::alloc::Layout::from_size_align(
+                                                    vec17.len() * (8 * ::core::mem::size_of::<*const u8>()),
                                                     ::core::mem::size_of::<*const u8>(),
                                                 )
                                                 .unwrap();
-                                            let (result16, _cleanup16) = wit_bindgen::rt::Cleanup::new(
-                                                layout16,
+                                            let (result17, _cleanup17) = wit_bindgen::rt::Cleanup::new(
+                                                layout17,
                                             );
-                                            cleanup_list.extend(_cleanup16);
-                                            for (i, e) in vec16.into_iter().enumerate() {
-                                                let base = result16
+                                            cleanup_list.extend(_cleanup17);
+                                            for (i, e) in vec17.into_iter().enumerate() {
+                                                let base = result17
                                                     .add(i * (8 * ::core::mem::size_of::<*const u8>()));
                                                 {
-                                                    use super::super::super::super::mod_server::look::elements::Element as V15;
+                                                    use super::super::super::super::mod_server::look::elements::Element as V16;
                                                     match e {
-                                                        V15::Text(e) => {
+                                                        V16::Text(e) => {
                                                             *base.add(0).cast::<u8>() = (0i32) as u8;
                                                             let vec4 = e;
                                                             let ptr4 = vec4.as_ptr().cast::<u8>();
@@ -291,7 +297,7 @@ pub mod exports {
                                                                 .add(::core::mem::size_of::<*const u8>())
                                                                 .cast::<*mut u8>() = ptr4.cast_mut();
                                                         }
-                                                        V15::Item(e) => {
+                                                        V16::Item(e) => {
                                                             *base.add(0).cast::<u8>() = (1i32) as u8;
                                                             let super::super::super::super::mod_server::look::elements::Item {
                                                                 id: id5,
@@ -310,7 +316,7 @@ pub mod exports {
                                                                 .add(3 * ::core::mem::size_of::<*const u8>())
                                                                 .cast::<i32>() = _rt::as_i32(count5);
                                                         }
-                                                        V15::Items(e) => {
+                                                        V16::Items(e) => {
                                                             *base.add(0).cast::<u8>() = (2i32) as u8;
                                                             let super::super::super::super::mod_server::look::elements::Items {
                                                                 items: items7,
@@ -357,7 +363,7 @@ pub mod exports {
                                                                 .add(3 * ::core::mem::size_of::<*const u8>())
                                                                 .cast::<i32>() = _rt::as_i32(columns7);
                                                         }
-                                                        V15::Progress(e) => {
+                                                        V16::Progress(e) => {
                                                             *base.add(0).cast::<u8>() = (3i32) as u8;
                                                             let super::super::super::super::mod_server::look::elements::Progress {
                                                                 value: value11,
@@ -410,7 +416,7 @@ pub mod exports {
                                                                 }
                                                             };
                                                         }
-                                                        V15::Hearts(e) => {
+                                                        V16::Hearts(e) => {
                                                             *base.add(0).cast::<u8>() = (4i32) as u8;
                                                             let super::super::super::super::mod_server::look::elements::Hearts {
                                                                 value: value14,
@@ -423,33 +429,45 @@ pub mod exports {
                                                                 .add(4 + 1 * ::core::mem::size_of::<*const u8>())
                                                                 .cast::<f32>() = _rt::as_f32(max14);
                                                         }
-                                                        V15::Space(e) => {
+                                                        V16::Space(e) => {
                                                             *base.add(0).cast::<u8>() = (5i32) as u8;
                                                             *base
                                                                 .add(::core::mem::size_of::<*const u8>())
                                                                 .cast::<i32>() = _rt::as_i32(e);
+                                                        }
+                                                        V16::Icon(e) => {
+                                                            *base.add(0).cast::<u8>() = (6i32) as u8;
+                                                            let vec15 = e;
+                                                            let ptr15 = vec15.as_ptr().cast::<u8>();
+                                                            let len15 = vec15.len();
+                                                            *base
+                                                                .add(2 * ::core::mem::size_of::<*const u8>())
+                                                                .cast::<usize>() = len15;
+                                                            *base
+                                                                .add(::core::mem::size_of::<*const u8>())
+                                                                .cast::<*mut u8>() = ptr15.cast_mut();
                                                         }
                                                     }
                                                 }
                                             }
                                             *base
                                                 .add(::core::mem::size_of::<*const u8>())
-                                                .cast::<usize>() = len16;
-                                            *base.add(0).cast::<*mut u8>() = result16;
+                                                .cast::<usize>() = len17;
+                                            *base.add(0).cast::<*mut u8>() = result17;
                                         }
                                     }
-                                    (1i32, _rt::as_i32(order3), result17, len17)
+                                    (1i32, _rt::as_i32(order3), result18, len18)
                                 }
                                 None => (0i32, 0i32, ::core::ptr::null_mut(), 0usize),
                             };
                             wit_bindgen::rt::extern_wasm! {
                                 #[link(wasm_import_module =
                                 "[export]mod-server:look/provider@0.3.0")] unsafe extern "C"
-                                { #[link_name = "[task-return]gather"] fn wit_import19(arg0
+                                { #[link_name = "[task-return]gather"] fn wit_import20(arg0
                                 : i32, arg1 : i32, arg2 : * mut u8, arg3 : usize,); }
                             }
                             _task_cancel.forget();
-                            wit_import19(result18_0, result18_1, result18_2, result18_3);
+                            wit_import20(result19_0, result19_1, result19_2, result19_3);
                         })
                     }
                 }
@@ -623,23 +641,23 @@ macro_rules! __export_look_provider_impl {
         (link_section =
         "component-type:wit-bindgen:0.64.0:mod-server:module@0.3.0:look-provider:imports and exports"))]
         #[doc(hidden)] #[allow(clippy::octal_escapes)] pub static
-        __WIT_BINDGEN_COMPONENT_TYPE : [u8; 621] = *
+        __WIT_BINDGEN_COMPONENT_TYPE : [u8; 629] = *
         b"\
-\0asm\x0d\0\x01\0\0\x19\x16wit-component-encoding\x04\0\x07\xe9\x03\x01A\x02\x01\
+\0asm\x0d\0\x01\0\0\x19\x16wit-component-encoding\x04\0\x07\xf1\x03\x01A\x02\x01\
 A\x05\x01B\x0e\x01r\x02\x02ids\x05county\x04\0\x04item\x03\0\0\x01ks\x01r\x03\x05\
 valuev\x04text\x02\x05color\x02\x04\0\x08progress\x03\0\x03\x01p\x01\x01r\x02\x05\
 items\x05\x07columnsy\x04\0\x05items\x03\0\x06\x01r\x02\x05valuev\x03maxv\x04\0\x06\
-hearts\x03\0\x08\x01q\x06\x04text\x01s\0\x04item\x01\x01\0\x05items\x01\x07\0\x08\
-progress\x01\x04\0\x06hearts\x01\x09\0\x05space\x01y\0\x04\0\x07element\x03\0\x0a\
-\x01p\x0b\x04\0\x04line\x03\0\x0c\x03\0\x1emod-server:look/elements@0.3.0\x05\0\x02\
-\x03\0\0\x04line\x01B\x0d\x02\x03\x02\x01\x01\x04\0\x04line\x03\0\0\x01o\x03zzz\x01\
-q\x02\x05block\x01\x02\0\x06entity\x01z\0\x04\0\x06target\x03\0\x03\x01r\x02\x06\
-players\x06target\x04\x04\0\x07request\x03\0\x05\x01p\x01\x01r\x02\x05orderz\x05\
-lines\x07\x04\0\x06answer\x03\0\x08\x01k\x09\x01C\x01\x07request\x06\0\x0a\x04\0\
-\x06gather\x01\x0b\x04\0\x1emod-server:look/provider@0.3.0\x05\x02\x04\0%mod-ser\
-ver:module/look-provider@0.3.0\x04\0\x0b\x13\x01\0\x0dlook-provider\x03\0\0\0G\x09\
-producers\x01\x0cprocessed-by\x02\x0dwit-component\x070.264.0\x10wit-bindgen-rus\
-t\x060.64.0";
+hearts\x03\0\x08\x01q\x07\x04text\x01s\0\x04item\x01\x01\0\x05items\x01\x07\0\x08\
+progress\x01\x04\0\x06hearts\x01\x09\0\x05space\x01y\0\x04icon\x01s\0\x04\0\x07e\
+lement\x03\0\x0a\x01p\x0b\x04\0\x04line\x03\0\x0c\x03\0\x1emod-server:look/eleme\
+nts@0.3.0\x05\0\x02\x03\0\0\x04line\x01B\x0d\x02\x03\x02\x01\x01\x04\0\x04line\x03\
+\0\0\x01o\x03zzz\x01q\x02\x05block\x01\x02\0\x06entity\x01z\0\x04\0\x06target\x03\
+\0\x03\x01r\x02\x06players\x06target\x04\x04\0\x07request\x03\0\x05\x01p\x01\x01\
+r\x02\x05orderz\x05lines\x07\x04\0\x06answer\x03\0\x08\x01k\x09\x01C\x01\x07requ\
+est\x06\0\x0a\x04\0\x06gather\x01\x0b\x04\0\x1emod-server:look/provider@0.3.0\x05\
+\x02\x04\0%mod-server:module/look-provider@0.3.0\x04\0\x0b\x13\x01\0\x0dlook-pro\
+vider\x03\0\0\0G\x09producers\x01\x0cprocessed-by\x02\x0dwit-component\x070.264.\
+0\x10wit-bindgen-rust\x060.64.0";
         #[cfg(not(target_family = "wasm"))] const _ : () = { #[unsafe (export_name =
         "__wit_bindgen_world_mod_serverX3AmoduleX400X2E3X2E0X2Flook_provider")] unsafe
         extern "C" fn __wit_bindgen_world(len : * mut usize) -> * const u8 { if ! len
@@ -658,17 +676,18 @@ pub use __export_look_provider_impl as export;
 )]
 #[doc(hidden)]
 #[allow(clippy::octal_escapes)]
-pub static __WIT_BINDGEN_COMPONENT_TYPE: [u8; 491] = *b"\
-\0asm\x0d\0\x01\0\0\x19\x16wit-component-encoding\x04\0\x07\xc7\x02\x01A\x02\x01\
+pub static __WIT_BINDGEN_COMPONENT_TYPE: [u8; 499] = *b"\
+\0asm\x0d\0\x01\0\0\x19\x16wit-component-encoding\x04\0\x07\xcf\x02\x01A\x02\x01\
 A\x02\x01B\x0e\x01r\x02\x02ids\x05county\x04\0\x04item\x03\0\0\x01ks\x01r\x03\x05\
 valuev\x04text\x02\x05color\x02\x04\0\x08progress\x03\0\x03\x01p\x01\x01r\x02\x05\
 items\x05\x07columnsy\x04\0\x05items\x03\0\x06\x01r\x02\x05valuev\x03maxv\x04\0\x06\
-hearts\x03\0\x08\x01q\x06\x04text\x01s\0\x04item\x01\x01\0\x05items\x01\x07\0\x08\
-progress\x01\x04\0\x06hearts\x01\x09\0\x05space\x01y\0\x04\0\x07element\x03\0\x0a\
-\x01p\x0b\x04\0\x04line\x03\0\x0c\x03\0\x1emod-server:look/elements@0.3.0\x05\0\x04\
-\0Emod-server:module/look-provider-with-all-of-its-exports-removed@0.3.0\x04\0\x0b\
-3\x01\0-look-provider-with-all-of-its-exports-removed\x03\0\0\0G\x09producers\x01\
-\x0cprocessed-by\x02\x0dwit-component\x070.264.0\x10wit-bindgen-rust\x060.64.0";
+hearts\x03\0\x08\x01q\x07\x04text\x01s\0\x04item\x01\x01\0\x05items\x01\x07\0\x08\
+progress\x01\x04\0\x06hearts\x01\x09\0\x05space\x01y\0\x04icon\x01s\0\x04\0\x07e\
+lement\x03\0\x0a\x01p\x0b\x04\0\x04line\x03\0\x0c\x03\0\x1emod-server:look/eleme\
+nts@0.3.0\x05\0\x04\0Emod-server:module/look-provider-with-all-of-its-exports-re\
+moved@0.3.0\x04\0\x0b3\x01\0-look-provider-with-all-of-its-exports-removed\x03\0\
+\0\0G\x09producers\x01\x0cprocessed-by\x02\x0dwit-component\x070.264.0\x10wit-bi\
+ndgen-rust\x060.64.0";
 #[cfg(not(target_family = "wasm"))]
 const _: () = {
     #[unsafe(

@@ -26,7 +26,8 @@ static ACTIVE: RwLock<Vec<ModEntry>> = RwLock::new(Vec::new());
 /// set do not depend on the caller: folders sorted, and only mods that run on
 /// a server (a client-only mod's blocks would shift every later id).
 ///
-/// It also records the mods, by id, for [`active`], and returns them.
+/// It also records the mods, by id, for [`active`], and returns them, and
+/// their channels for [`crate::channel::local`].
 pub fn register_data(extracted: impl IntoIterator<Item = impl AsRef<Path>>) -> Vec<ModEntry> {
     let mut dirs: Vec<PathBuf> = extracted
         .into_iter()
@@ -35,6 +36,7 @@ pub fn register_data(extracted: impl IntoIterator<Item = impl AsRef<Path>>) -> V
     dirs.sort();
     dirs.dedup();
     let mut active = Vec::new();
+    let mut channels = Vec::new();
     for dir in &dirs {
         let manifest = read_manifest(dir);
         // A folder without a readable manifest counts as running everywhere.
@@ -45,9 +47,11 @@ pub fn register_data(extracted: impl IntoIterator<Item = impl AsRef<Path>>) -> V
             load_extracted_dir(dir);
         }
         if let Some(manifest) = manifest {
+            channels.extend(crate::channel::load_dir(dir, manifest.id()));
             active.push(ModEntry::of(&manifest, on_server && adds_ids(dir)));
         }
     }
+    crate::channel::set_local(channels);
     active.sort_by(|a, b| a.id.cmp(&b.id));
     ACTIVE
         .write()

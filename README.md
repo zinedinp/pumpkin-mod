@@ -92,6 +92,7 @@ authors = ["Someone"]
 license = "MIT"
 icon = "icon.png"               # a PNG inside the zip
 side = "both"                   # client | server | both
+client = "required"             # both mods: "optional" lets clients without it join
 api = 2                         # the host API the mod is written for
 source = "https://github.com/someone/hello"   # git link, for open-source mods
 permissions = ["fs.write.data"]
@@ -130,6 +131,7 @@ Rules the host checks:
 - Modules only on a side the mod runs on. `[provides.native] modules` names modules of `[provides.modules]` as `<side>/<name>`. `source = false` needs at least one prebuilt target. Prebuilt targets are `linux-x64`, `linux-arm64`, `windows-x64`, `macos-arm64`, `macos-x64` or their full triples.
 - `[origin]` is required. Ports and cleanroom implementations link the original.
 - The old flat format (`id = …` at the top) is refused with a pointer here.
+- `client = "optional"` only for `side = "both"`. A mod that adds blocks or items is required on the client anyway.
 
 ## Dependencies
 
@@ -141,6 +143,19 @@ Versions are semver ranges (`"^1.2"`, `">=1.2, <2"`, `"*"`). Before the game sta
 - no id is installed twice.
 
 **If anything is unmet, the game does not start.** The server (standalone or integrated in Melon) refuses to start and names the reason; Melon shows it when the world fails to open. The launcher checks before launching as well and names each problem in a pop-up. Optional dependencies only have to match their version when they are there.
+
+## Joining a server
+
+At login, a server with mods asks the client which mods and [channels](docs/channels.md) it runs (`melon:mods`). Versions fit by Cargo's rule (`^`): the server's 1.2.3 takes 1.2.3 up to below 2.0.0.
+
+| | Missing on the client | Version does not fit |
+| --- | --- | --- |
+| Mod on both sides (or adding blocks/items) | not let in | not let in |
+| Mod with `client = "optional"` | joins, nothing said | joins, chat error, its channels off |
+| Optional channel | joins, channel off | joins, chat error, channel off |
+| Required channel | not let in | joins, chat error, channel off |
+
+A vanilla client gets in when nothing is required, else it is told to join with Melon and which mods to install.
 
 ## Mod portal (planned)
 
@@ -163,7 +178,7 @@ An official web portal, built into the launcher, serves verified mods. Downloads
 | Assets | ✅ resource pack of the mod | |
 | Config | schema, values file, config screen in Melon and the launcher, values for data files and modules | |
 | Mods screen | Melon: list, details, config (title and pause menu); launcher: mod page with details and config | |
-| Modules | [module API](docs/api/README.md) (client 0.2, server 0.3) on WASI 0.3; client modules in Melon with time and memory limits; server modules in Pumpkin's mod host, with the plugin API when they opt in | more interfaces as mods need them |
+| Modules | [module API](docs/api/README.md) (client and server 0.3) on WASI 0.3; client modules in Melon with time and memory limits; server modules in Pumpkin's mod host, with the plugin API when they opt in | more interfaces as mods need them |
 | Native modules | same WIT API as WASM through pumpkin-native-wit, `rustc` build and cache per module, prebuilt per target | warning and consent with permissions, guidance |
 | Permissions | declared and validated | enforced for WASM, shown for native |
 | Mod portal | | verified mods, signing, guidelines above |

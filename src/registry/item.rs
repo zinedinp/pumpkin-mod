@@ -14,6 +14,7 @@ use pumpkin_data::data_component_impl::{
 };
 use pumpkin_data::extra::{self, ItemTraits};
 use pumpkin_data::item::Item;
+use pumpkin_data::tag::RegistryKey;
 use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_nbt::tag::NbtTag;
 use serde::Deserialize;
@@ -65,6 +66,9 @@ struct ItemFile {
     /// [`ItemTraits::two_handed`].
     #[serde(default)]
     two_handed: bool,
+    /// Item tags it is in.
+    #[serde(default)]
+    tags: Vec<String>,
 }
 
 impl ItemFile {
@@ -119,7 +123,7 @@ fn register(file: &ItemFile) -> Result<&'static Item, ItemError> {
         return Ok(existing);
     }
     let components = components(file)?;
-    extra::add_item(&file.id, file.traits(), |id| {
+    let item = extra::add_item(&file.id, file.traits(), |id| {
         Box::leak(Box::new(Item {
             id,
             registry_key: Box::leak(file.id.clone().into_boxed_str()),
@@ -127,7 +131,9 @@ fn register(file: &ItemFile) -> Result<&'static Item, ItemError> {
             crafting_remainder: None,
         }))
     })
-    .map_err(|_| ItemError::Full)
+    .map_err(|_| ItemError::Full)?;
+    super::tags::tag(RegistryKey::Item, &file.id, &file.tags);
+    Ok(item)
 }
 
 type Components = &'static [(DataComponent, &'static dyn DataComponentImpl)];

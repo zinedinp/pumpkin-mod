@@ -13,6 +13,9 @@ struct Bindings {
     package: &'static str,
     world: &'static str,
     pub_export_macro: bool,
+    /// Interfaces taken from another generated file instead of made again:
+    /// `(interface, Rust path)`.
+    with: &'static [(&'static str, &'static str)],
     out: &'static str,
 }
 
@@ -22,6 +25,7 @@ const BINDINGS: &[Bindings] = &[
         package: "mod-client:module",
         world: "module",
         pub_export_macro: true,
+        with: &[],
         out: "guest/client/src/generated/module.rs",
     },
     Bindings {
@@ -29,6 +33,7 @@ const BINDINGS: &[Bindings] = &[
         package: "mod-server:module",
         world: "module",
         pub_export_macro: true,
+        with: &[],
         out: "guest/server/src/generated/module.rs",
     },
     Bindings {
@@ -36,7 +41,21 @@ const BINDINGS: &[Bindings] = &[
         package: "mod-server:module",
         world: "look-provider",
         pub_export_macro: true,
+        with: &[],
         out: "guest/server/src/generated/look_provider.rs",
+    },
+    Bindings {
+        side: "server",
+        package: "mod-server:module",
+        world: "channel-handler",
+        pub_export_macro: true,
+        // The packet types of `module`'s `channels` import, so a handler
+        // sends what it got without converting.
+        with: &[(
+            "mod-server:channels/types@0.3.0",
+            "crate::wit::mod_server::channels::types",
+        )],
+        out: "guest/server/src/generated/channel_handler.rs",
     },
 ];
 
@@ -63,6 +82,16 @@ fn generate(bindings: &Bindings) -> String {
         format: true,
         generate_all: true,
         pub_export_macro: bindings.pub_export_macro,
+        with: bindings
+            .with
+            .iter()
+            .map(|(interface, path)| {
+                (
+                    (*interface).to_owned(),
+                    wit_bindgen_rust::WithOption::Path((*path).to_owned()),
+                )
+            })
+            .collect(),
         ..wit_bindgen_rust::Opts::default()
     };
     let mut files = Files::default();

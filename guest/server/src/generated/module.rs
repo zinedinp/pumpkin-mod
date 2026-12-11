@@ -7,6 +7,610 @@
 #[rustfmt::skip]
 #[allow(dead_code, clippy::all)]
 pub mod mod_server {
+    pub mod channels {
+        /// Packets of a mod's channel (`data/<ns>/channels/<name>.toml`), as the
+        /// host decodes them from the channel's bit layout.
+        #[allow(dead_code, async_fn_in_trait, unused_imports, clippy::all)]
+        pub mod types {
+            #[used]
+            #[doc(hidden)]
+            static __FORCE_SECTION_REF: fn() = super::super::super::__link_custom_section_describing_imports;
+            use super::super::super::_rt;
+            /// One value of a field.
+            #[derive(Clone)]
+            pub enum Scalar {
+                Boolean(bool),
+                /// `i8` to `i64`, `varint`, `varlong`.
+                Signed(i64),
+                /// `u8` to `u64` and `packed` bits.
+                Unsigned(u64),
+                /// `f32`, `f64`.
+                Float(f64),
+                Text(_rt::String),
+                Bytes(_rt::Vec<u8>),
+                /// Hyphenated.
+                Uuid(_rt::String),
+                Pos((i32, i32, i32)),
+            }
+            impl ::core::fmt::Debug for Scalar {
+                fn fmt(
+                    &self,
+                    f: &mut ::core::fmt::Formatter<'_>,
+                ) -> ::core::fmt::Result {
+                    match self {
+                        Scalar::Boolean(e) => {
+                            f.debug_tuple("Scalar::Boolean").field(e).finish()
+                        }
+                        Scalar::Signed(e) => {
+                            f.debug_tuple("Scalar::Signed").field(e).finish()
+                        }
+                        Scalar::Unsigned(e) => {
+                            f.debug_tuple("Scalar::Unsigned").field(e).finish()
+                        }
+                        Scalar::Float(e) => {
+                            f.debug_tuple("Scalar::Float").field(e).finish()
+                        }
+                        Scalar::Text(e) => {
+                            f.debug_tuple("Scalar::Text").field(e).finish()
+                        }
+                        Scalar::Bytes(e) => {
+                            f.debug_tuple("Scalar::Bytes").field(e).finish()
+                        }
+                        Scalar::Uuid(e) => {
+                            f.debug_tuple("Scalar::Uuid").field(e).finish()
+                        }
+                        Scalar::Pos(e) => f.debug_tuple("Scalar::Pos").field(e).finish(),
+                    }
+                }
+            }
+            #[derive(Clone)]
+            pub enum Value {
+                One(Scalar),
+                /// A `list` field.
+                Many(_rt::Vec<Scalar>),
+            }
+            impl ::core::fmt::Debug for Value {
+                fn fmt(
+                    &self,
+                    f: &mut ::core::fmt::Formatter<'_>,
+                ) -> ::core::fmt::Result {
+                    match self {
+                        Value::One(e) => f.debug_tuple("Value::One").field(e).finish(),
+                        Value::Many(e) => f.debug_tuple("Value::Many").field(e).finish(),
+                    }
+                }
+            }
+            #[derive(Clone)]
+            pub struct Field {
+                pub name: _rt::String,
+                pub value: Value,
+            }
+            impl ::core::fmt::Debug for Field {
+                fn fmt(
+                    &self,
+                    f: &mut ::core::fmt::Formatter<'_>,
+                ) -> ::core::fmt::Result {
+                    f.debug_struct("Field")
+                        .field("name", &self.name)
+                        .field("value", &self.value)
+                        .finish()
+                }
+            }
+            /// A packet of the channel, by its name in the spec (`[packet.<name>]`);
+            /// fields in any order, those of features not active left out.
+            #[derive(Clone)]
+            pub struct Packet {
+                pub name: _rt::String,
+                pub fields: _rt::Vec<Field>,
+            }
+            impl ::core::fmt::Debug for Packet {
+                fn fmt(
+                    &self,
+                    f: &mut ::core::fmt::Formatter<'_>,
+                ) -> ::core::fmt::Result {
+                    f.debug_struct("Packet")
+                        .field("name", &self.name)
+                        .field("fields", &self.fields)
+                        .finish()
+                }
+            }
+            /// A channel both sides run, as negotiated at login.
+            #[derive(Clone)]
+            pub struct Negotiated {
+                pub channel: _rt::String,
+                /// The other side's protocol version.
+                pub version: _rt::String,
+                /// The features both offer.
+                pub features: _rt::Vec<_rt::String>,
+            }
+            impl ::core::fmt::Debug for Negotiated {
+                fn fmt(
+                    &self,
+                    f: &mut ::core::fmt::Formatter<'_>,
+                ) -> ::core::fmt::Result {
+                    f.debug_struct("Negotiated")
+                        .field("channel", &self.channel)
+                        .field("version", &self.version)
+                        .field("features", &self.features)
+                        .finish()
+                }
+            }
+        }
+        /// Sends on the module's mod's channels.
+        ///
+        /// Client counterpart: `mod-client:channels/channels`.
+        #[allow(dead_code, async_fn_in_trait, unused_imports, clippy::all)]
+        pub mod channels {
+            #[used]
+            #[doc(hidden)]
+            static __FORCE_SECTION_REF: fn() = super::super::super::__link_custom_section_describing_imports;
+            use super::super::super::_rt;
+            pub type Packet = super::super::super::mod_server::channels::types::Packet;
+            pub type Negotiated = super::super::super::mod_server::channels::types::Negotiated;
+            #[allow(unused_unsafe, clippy::all)]
+            /// Sends `packet` to the player with uuid `player`. Fails when the
+            /// channel is not active for them, is not the module's mod's, or the
+            /// packet does not fit its spec.
+            #[allow(async_fn_in_trait)]
+            pub fn send(
+                player: &str,
+                channel: &str,
+                packet: &Packet,
+            ) -> ::core::result::Result<(), _rt::String> {
+                unsafe {
+                    let mut cleanup_list = _rt::Vec::new();
+                    #[cfg_attr(target_pointer_width = "64", repr(align(8)))]
+                    #[cfg_attr(target_pointer_width = "32", repr(align(4)))]
+                    struct RetArea(
+                        [::core::mem::MaybeUninit<
+                            u8,
+                        >; 3 * ::core::mem::size_of::<*const u8>()],
+                    );
+                    let mut ret_area = RetArea(
+                        [::core::mem::MaybeUninit::uninit(); 3
+                            * ::core::mem::size_of::<*const u8>()],
+                    );
+                    let vec0 = player;
+                    let ptr0 = vec0.as_ptr().cast::<u8>();
+                    let len0 = vec0.len();
+                    let vec1 = channel;
+                    let ptr1 = vec1.as_ptr().cast::<u8>();
+                    let len1 = vec1.len();
+                    let super::super::super::mod_server::channels::types::Packet {
+                        name: name2,
+                        fields: fields2,
+                    } = packet;
+                    let vec3 = name2;
+                    let ptr3 = vec3.as_ptr().cast::<u8>();
+                    let len3 = vec3.len();
+                    let vec18 = fields2;
+                    let len18 = vec18.len();
+                    let layout18 = _rt::alloc::Layout::from_size_align(
+                            vec18.len() * (32 + 2 * ::core::mem::size_of::<*const u8>()),
+                            8,
+                        )
+                        .unwrap();
+                    let (result18, _cleanup18) = wit_bindgen::rt::Cleanup::new(layout18);
+                    for (i, e) in vec18.into_iter().enumerate() {
+                        let base = result18
+                            .add(i * (32 + 2 * ::core::mem::size_of::<*const u8>()));
+                        {
+                            let super::super::super::mod_server::channels::types::Field {
+                                name: name4,
+                                value: value4,
+                            } = e;
+                            let vec5 = name4;
+                            let ptr5 = vec5.as_ptr().cast::<u8>();
+                            let len5 = vec5.len();
+                            *base
+                                .add(::core::mem::size_of::<*const u8>())
+                                .cast::<usize>() = len5;
+                            *base.add(0).cast::<*mut u8>() = ptr5.cast_mut();
+                            use super::super::super::mod_server::channels::types::Value as V17;
+                            match value4 {
+                                V17::One(e) => {
+                                    *base
+                                        .add(2 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<u8>() = (0i32) as u8;
+                                    use super::super::super::mod_server::channels::types::Scalar as V10;
+                                    match e {
+                                        V10::Boolean(e) => {
+                                            *base
+                                                .add(8 + 2 * ::core::mem::size_of::<*const u8>())
+                                                .cast::<u8>() = (0i32) as u8;
+                                            *base
+                                                .add(16 + 2 * ::core::mem::size_of::<*const u8>())
+                                                .cast::<u8>() = (match e {
+                                                true => 1,
+                                                false => 0,
+                                            }) as u8;
+                                        }
+                                        V10::Signed(e) => {
+                                            *base
+                                                .add(8 + 2 * ::core::mem::size_of::<*const u8>())
+                                                .cast::<u8>() = (1i32) as u8;
+                                            *base
+                                                .add(16 + 2 * ::core::mem::size_of::<*const u8>())
+                                                .cast::<i64>() = _rt::as_i64(e);
+                                        }
+                                        V10::Unsigned(e) => {
+                                            *base
+                                                .add(8 + 2 * ::core::mem::size_of::<*const u8>())
+                                                .cast::<u8>() = (2i32) as u8;
+                                            *base
+                                                .add(16 + 2 * ::core::mem::size_of::<*const u8>())
+                                                .cast::<i64>() = _rt::as_i64(e);
+                                        }
+                                        V10::Float(e) => {
+                                            *base
+                                                .add(8 + 2 * ::core::mem::size_of::<*const u8>())
+                                                .cast::<u8>() = (3i32) as u8;
+                                            *base
+                                                .add(16 + 2 * ::core::mem::size_of::<*const u8>())
+                                                .cast::<f64>() = _rt::as_f64(e);
+                                        }
+                                        V10::Text(e) => {
+                                            *base
+                                                .add(8 + 2 * ::core::mem::size_of::<*const u8>())
+                                                .cast::<u8>() = (4i32) as u8;
+                                            let vec6 = e;
+                                            let ptr6 = vec6.as_ptr().cast::<u8>();
+                                            let len6 = vec6.len();
+                                            *base
+                                                .add(16 + 3 * ::core::mem::size_of::<*const u8>())
+                                                .cast::<usize>() = len6;
+                                            *base
+                                                .add(16 + 2 * ::core::mem::size_of::<*const u8>())
+                                                .cast::<*mut u8>() = ptr6.cast_mut();
+                                        }
+                                        V10::Bytes(e) => {
+                                            *base
+                                                .add(8 + 2 * ::core::mem::size_of::<*const u8>())
+                                                .cast::<u8>() = (5i32) as u8;
+                                            let vec7 = e;
+                                            let ptr7 = vec7.as_ptr().cast::<u8>();
+                                            let len7 = vec7.len();
+                                            *base
+                                                .add(16 + 3 * ::core::mem::size_of::<*const u8>())
+                                                .cast::<usize>() = len7;
+                                            *base
+                                                .add(16 + 2 * ::core::mem::size_of::<*const u8>())
+                                                .cast::<*mut u8>() = ptr7.cast_mut();
+                                        }
+                                        V10::Uuid(e) => {
+                                            *base
+                                                .add(8 + 2 * ::core::mem::size_of::<*const u8>())
+                                                .cast::<u8>() = (6i32) as u8;
+                                            let vec8 = e;
+                                            let ptr8 = vec8.as_ptr().cast::<u8>();
+                                            let len8 = vec8.len();
+                                            *base
+                                                .add(16 + 3 * ::core::mem::size_of::<*const u8>())
+                                                .cast::<usize>() = len8;
+                                            *base
+                                                .add(16 + 2 * ::core::mem::size_of::<*const u8>())
+                                                .cast::<*mut u8>() = ptr8.cast_mut();
+                                        }
+                                        V10::Pos(e) => {
+                                            *base
+                                                .add(8 + 2 * ::core::mem::size_of::<*const u8>())
+                                                .cast::<u8>() = (7i32) as u8;
+                                            let (t9_0, t9_1, t9_2) = e;
+                                            *base
+                                                .add(16 + 2 * ::core::mem::size_of::<*const u8>())
+                                                .cast::<i32>() = _rt::as_i32(t9_0);
+                                            *base
+                                                .add(20 + 2 * ::core::mem::size_of::<*const u8>())
+                                                .cast::<i32>() = _rt::as_i32(t9_1);
+                                            *base
+                                                .add(24 + 2 * ::core::mem::size_of::<*const u8>())
+                                                .cast::<i32>() = _rt::as_i32(t9_2);
+                                        }
+                                    }
+                                }
+                                V17::Many(e) => {
+                                    *base
+                                        .add(2 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<u8>() = (1i32) as u8;
+                                    let vec16 = e;
+                                    let len16 = vec16.len();
+                                    let layout16 = _rt::alloc::Layout::from_size_align(
+                                            vec16.len() * 24,
+                                            8,
+                                        )
+                                        .unwrap();
+                                    let (result16, _cleanup16) = wit_bindgen::rt::Cleanup::new(
+                                        layout16,
+                                    );
+                                    cleanup_list.extend(_cleanup16);
+                                    for (i, e) in vec16.into_iter().enumerate() {
+                                        let base = result16.add(i * 24);
+                                        {
+                                            use super::super::super::mod_server::channels::types::Scalar as V15;
+                                            match e {
+                                                V15::Boolean(e) => {
+                                                    *base.add(0).cast::<u8>() = (0i32) as u8;
+                                                    *base.add(8).cast::<u8>() = (match e {
+                                                        true => 1,
+                                                        false => 0,
+                                                    }) as u8;
+                                                }
+                                                V15::Signed(e) => {
+                                                    *base.add(0).cast::<u8>() = (1i32) as u8;
+                                                    *base.add(8).cast::<i64>() = _rt::as_i64(e);
+                                                }
+                                                V15::Unsigned(e) => {
+                                                    *base.add(0).cast::<u8>() = (2i32) as u8;
+                                                    *base.add(8).cast::<i64>() = _rt::as_i64(e);
+                                                }
+                                                V15::Float(e) => {
+                                                    *base.add(0).cast::<u8>() = (3i32) as u8;
+                                                    *base.add(8).cast::<f64>() = _rt::as_f64(e);
+                                                }
+                                                V15::Text(e) => {
+                                                    *base.add(0).cast::<u8>() = (4i32) as u8;
+                                                    let vec11 = e;
+                                                    let ptr11 = vec11.as_ptr().cast::<u8>();
+                                                    let len11 = vec11.len();
+                                                    *base
+                                                        .add(8 + 1 * ::core::mem::size_of::<*const u8>())
+                                                        .cast::<usize>() = len11;
+                                                    *base.add(8).cast::<*mut u8>() = ptr11.cast_mut();
+                                                }
+                                                V15::Bytes(e) => {
+                                                    *base.add(0).cast::<u8>() = (5i32) as u8;
+                                                    let vec12 = e;
+                                                    let ptr12 = vec12.as_ptr().cast::<u8>();
+                                                    let len12 = vec12.len();
+                                                    *base
+                                                        .add(8 + 1 * ::core::mem::size_of::<*const u8>())
+                                                        .cast::<usize>() = len12;
+                                                    *base.add(8).cast::<*mut u8>() = ptr12.cast_mut();
+                                                }
+                                                V15::Uuid(e) => {
+                                                    *base.add(0).cast::<u8>() = (6i32) as u8;
+                                                    let vec13 = e;
+                                                    let ptr13 = vec13.as_ptr().cast::<u8>();
+                                                    let len13 = vec13.len();
+                                                    *base
+                                                        .add(8 + 1 * ::core::mem::size_of::<*const u8>())
+                                                        .cast::<usize>() = len13;
+                                                    *base.add(8).cast::<*mut u8>() = ptr13.cast_mut();
+                                                }
+                                                V15::Pos(e) => {
+                                                    *base.add(0).cast::<u8>() = (7i32) as u8;
+                                                    let (t14_0, t14_1, t14_2) = e;
+                                                    *base.add(8).cast::<i32>() = _rt::as_i32(t14_0);
+                                                    *base.add(12).cast::<i32>() = _rt::as_i32(t14_1);
+                                                    *base.add(16).cast::<i32>() = _rt::as_i32(t14_2);
+                                                }
+                                            }
+                                        }
+                                    }
+                                    *base
+                                        .add(8 + 3 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<usize>() = len16;
+                                    *base
+                                        .add(8 + 2 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<*mut u8>() = result16;
+                                }
+                            }
+                        }
+                    }
+                    let ptr19 = ret_area.0.as_mut_ptr().cast::<u8>();
+                    wit_bindgen::rt::extern_wasm! {
+                        #[link(wasm_import_module =
+                        "mod-server:channels/channels@0.3.0")] unsafe extern "C" {
+                        #[link_name = "send"] fn wit_import20(arg0 : * mut u8, arg1 :
+                        usize, arg2 : * mut u8, arg3 : usize, arg4 : * mut u8, arg5 :
+                        usize, arg6 : * mut u8, arg7 : usize, arg8 : * mut u8,); }
+                    }
+                    wit_import20(
+                        ptr0.cast_mut(),
+                        len0,
+                        ptr1.cast_mut(),
+                        len1,
+                        ptr3.cast_mut(),
+                        len3,
+                        result18,
+                        len18,
+                        ptr19,
+                    );
+                    let l21 = i32::from(*ptr19.add(0).cast::<u8>());
+                    let result25 = match l21 {
+                        0 => {
+                            let e = ();
+                            Ok(e)
+                        }
+                        1 => {
+                            let e = {
+                                let l22 = *ptr19
+                                    .add(::core::mem::size_of::<*const u8>())
+                                    .cast::<*mut u8>();
+                                let l23 = *ptr19
+                                    .add(2 * ::core::mem::size_of::<*const u8>())
+                                    .cast::<usize>();
+                                let len24 = l23;
+                                let bytes24 = _rt::Vec::from_raw_parts(
+                                    l22.cast(),
+                                    len24,
+                                    len24,
+                                );
+                                _rt::string_lift(bytes24)
+                            };
+                            Err(e)
+                        }
+                        _ => _rt::invalid_enum_discriminant(),
+                    };
+                    result25
+                }
+            }
+            #[allow(unused_unsafe, clippy::all)]
+            /// The channel as negotiated with `player`; none when it is not active.
+            #[allow(async_fn_in_trait)]
+            pub fn active(
+                player: &str,
+                channel: &str,
+            ) -> ::core::option::Option<Negotiated> {
+                unsafe {
+                    #[cfg_attr(target_pointer_width = "64", repr(align(8)))]
+                    #[cfg_attr(target_pointer_width = "32", repr(align(4)))]
+                    struct RetArea(
+                        [::core::mem::MaybeUninit<
+                            u8,
+                        >; 7 * ::core::mem::size_of::<*const u8>()],
+                    );
+                    let mut ret_area = RetArea(
+                        [::core::mem::MaybeUninit::uninit(); 7
+                            * ::core::mem::size_of::<*const u8>()],
+                    );
+                    let vec0 = player;
+                    let ptr0 = vec0.as_ptr().cast::<u8>();
+                    let len0 = vec0.len();
+                    let vec1 = channel;
+                    let ptr1 = vec1.as_ptr().cast::<u8>();
+                    let len1 = vec1.len();
+                    let ptr2 = ret_area.0.as_mut_ptr().cast::<u8>();
+                    wit_bindgen::rt::extern_wasm! {
+                        #[link(wasm_import_module =
+                        "mod-server:channels/channels@0.3.0")] unsafe extern "C" {
+                        #[link_name = "active"] fn wit_import3(arg0 : * mut u8, arg1 :
+                        usize, arg2 : * mut u8, arg3 : usize, arg4 : * mut u8,); }
+                    }
+                    wit_import3(ptr0.cast_mut(), len0, ptr1.cast_mut(), len1, ptr2);
+                    let l4 = i32::from(*ptr2.add(0).cast::<u8>());
+                    let result17 = match l4 {
+                        0 => None,
+                        1 => {
+                            let e = {
+                                let l5 = *ptr2
+                                    .add(::core::mem::size_of::<*const u8>())
+                                    .cast::<*mut u8>();
+                                let l6 = *ptr2
+                                    .add(2 * ::core::mem::size_of::<*const u8>())
+                                    .cast::<usize>();
+                                let len7 = l6;
+                                let bytes7 = _rt::Vec::from_raw_parts(
+                                    l5.cast(),
+                                    len7,
+                                    len7,
+                                );
+                                let l8 = *ptr2
+                                    .add(3 * ::core::mem::size_of::<*const u8>())
+                                    .cast::<*mut u8>();
+                                let l9 = *ptr2
+                                    .add(4 * ::core::mem::size_of::<*const u8>())
+                                    .cast::<usize>();
+                                let len10 = l9;
+                                let bytes10 = _rt::Vec::from_raw_parts(
+                                    l8.cast(),
+                                    len10,
+                                    len10,
+                                );
+                                let l11 = *ptr2
+                                    .add(5 * ::core::mem::size_of::<*const u8>())
+                                    .cast::<*mut u8>();
+                                let l12 = *ptr2
+                                    .add(6 * ::core::mem::size_of::<*const u8>())
+                                    .cast::<usize>();
+                                let base16 = l11;
+                                let len16 = l12;
+                                let mut result16 = _rt::Vec::with_capacity(len16);
+                                for i in 0..len16 {
+                                    let base = base16
+                                        .add(i * (2 * ::core::mem::size_of::<*const u8>()));
+                                    let e16 = {
+                                        let l13 = *base.add(0).cast::<*mut u8>();
+                                        let l14 = *base
+                                            .add(::core::mem::size_of::<*const u8>())
+                                            .cast::<usize>();
+                                        let len15 = l14;
+                                        let bytes15 = _rt::Vec::from_raw_parts(
+                                            l13.cast(),
+                                            len15,
+                                            len15,
+                                        );
+                                        _rt::string_lift(bytes15)
+                                    };
+                                    result16.push(e16);
+                                }
+                                _rt::cabi_dealloc(
+                                    base16,
+                                    len16 * (2 * ::core::mem::size_of::<*const u8>()),
+                                    ::core::mem::size_of::<*const u8>(),
+                                );
+                                super::super::super::mod_server::channels::types::Negotiated {
+                                    channel: _rt::string_lift(bytes7),
+                                    version: _rt::string_lift(bytes10),
+                                    features: result16,
+                                }
+                            };
+                            Some(e)
+                        }
+                        _ => _rt::invalid_enum_discriminant(),
+                    };
+                    result17
+                }
+            }
+            #[allow(unused_unsafe, clippy::all)]
+            /// The players the channel is active for.
+            #[allow(async_fn_in_trait)]
+            pub fn players(channel: &str) -> _rt::Vec<_rt::String> {
+                unsafe {
+                    #[cfg_attr(target_pointer_width = "64", repr(align(8)))]
+                    #[cfg_attr(target_pointer_width = "32", repr(align(4)))]
+                    struct RetArea(
+                        [::core::mem::MaybeUninit<
+                            u8,
+                        >; 2 * ::core::mem::size_of::<*const u8>()],
+                    );
+                    let mut ret_area = RetArea(
+                        [::core::mem::MaybeUninit::uninit(); 2
+                            * ::core::mem::size_of::<*const u8>()],
+                    );
+                    let vec0 = channel;
+                    let ptr0 = vec0.as_ptr().cast::<u8>();
+                    let len0 = vec0.len();
+                    let ptr1 = ret_area.0.as_mut_ptr().cast::<u8>();
+                    wit_bindgen::rt::extern_wasm! {
+                        #[link(wasm_import_module =
+                        "mod-server:channels/channels@0.3.0")] unsafe extern "C" {
+                        #[link_name = "players"] fn wit_import2(arg0 : * mut u8, arg1 :
+                        usize, arg2 : * mut u8,); }
+                    }
+                    wit_import2(ptr0.cast_mut(), len0, ptr1);
+                    let l3 = *ptr1.add(0).cast::<*mut u8>();
+                    let l4 = *ptr1
+                        .add(::core::mem::size_of::<*const u8>())
+                        .cast::<usize>();
+                    let base8 = l3;
+                    let len8 = l4;
+                    let mut result8 = _rt::Vec::with_capacity(len8);
+                    for i in 0..len8 {
+                        let base = base8
+                            .add(i * (2 * ::core::mem::size_of::<*const u8>()));
+                        let e8 = {
+                            let l5 = *base.add(0).cast::<*mut u8>();
+                            let l6 = *base
+                                .add(::core::mem::size_of::<*const u8>())
+                                .cast::<usize>();
+                            let len7 = l6;
+                            let bytes7 = _rt::Vec::from_raw_parts(l5.cast(), len7, len7);
+                            _rt::string_lift(bytes7)
+                        };
+                        result8.push(e8);
+                    }
+                    _rt::cabi_dealloc(
+                        base8,
+                        len8 * (2 * ::core::mem::size_of::<*const u8>()),
+                        ::core::mem::size_of::<*const u8>(),
+                    );
+                    let result9 = result8;
+                    result9
+                }
+            }
+        }
+    }
     pub mod config {
         /// The config values of the zip mod a module belongs to, as its
         /// `config.toml` declares them and `config/<id>.toml` sets them. A config
@@ -392,12 +996,111 @@ mod _rt {
             unsafe { core::hint::unreachable_unchecked() }
         }
     }
+    pub fn as_i64<T: AsI64>(t: T) -> i64 {
+        t.as_i64()
+    }
+    pub trait AsI64 {
+        fn as_i64(self) -> i64;
+    }
+    impl<'a, T: Copy + AsI64> AsI64 for &'a T {
+        fn as_i64(self) -> i64 {
+            (*self).as_i64()
+        }
+    }
+    impl AsI64 for i64 {
+        #[inline]
+        fn as_i64(self) -> i64 {
+            self as i64
+        }
+    }
+    impl AsI64 for u64 {
+        #[inline]
+        fn as_i64(self) -> i64 {
+            self as i64
+        }
+    }
+    pub fn as_f64<T: AsF64>(t: T) -> f64 {
+        t.as_f64()
+    }
+    pub trait AsF64 {
+        fn as_f64(self) -> f64;
+    }
+    impl<'a, T: Copy + AsF64> AsF64 for &'a T {
+        fn as_f64(self) -> f64 {
+            (*self).as_f64()
+        }
+    }
+    impl AsF64 for f64 {
+        #[inline]
+        fn as_f64(self) -> f64 {
+            self as f64
+        }
+    }
+    pub fn as_i32<T: AsI32>(t: T) -> i32 {
+        t.as_i32()
+    }
+    pub trait AsI32 {
+        fn as_i32(self) -> i32;
+    }
+    impl<'a, T: Copy + AsI32> AsI32 for &'a T {
+        fn as_i32(self) -> i32 {
+            (*self).as_i32()
+        }
+    }
+    impl AsI32 for i32 {
+        #[inline]
+        fn as_i32(self) -> i32 {
+            self as i32
+        }
+    }
+    impl AsI32 for u32 {
+        #[inline]
+        fn as_i32(self) -> i32 {
+            self as i32
+        }
+    }
+    impl AsI32 for i16 {
+        #[inline]
+        fn as_i32(self) -> i32 {
+            self as i32
+        }
+    }
+    impl AsI32 for u16 {
+        #[inline]
+        fn as_i32(self) -> i32 {
+            self as i32
+        }
+    }
+    impl AsI32 for i8 {
+        #[inline]
+        fn as_i32(self) -> i32 {
+            self as i32
+        }
+    }
+    impl AsI32 for u8 {
+        #[inline]
+        fn as_i32(self) -> i32 {
+            self as i32
+        }
+    }
+    impl AsI32 for char {
+        #[inline]
+        fn as_i32(self) -> i32 {
+            self as i32
+        }
+    }
+    impl AsI32 for usize {
+        #[inline]
+        fn as_i32(self) -> i32 {
+            self as i32
+        }
+    }
+    pub use alloc_crate::alloc;
     #[cfg(target_family = "wasm")]
     pub fn run_ctors_once() {
         wit_bindgen::rt::run_ctors_once();
     }
     extern crate alloc as alloc_crate;
-    pub use alloc_crate::alloc;
 }
 /// Generates `#[unsafe(no_mangle)]` functions to export the specified type as
 /// the root implementation of all generated traits.
@@ -430,18 +1133,29 @@ macro_rules! __export_module_impl {
         (link_section =
         "component-type:wit-bindgen:0.64.0:mod-server:module@0.3.0:module:imports and exports"))]
         #[doc(hidden)] #[allow(clippy::octal_escapes)] pub static
-        __WIT_BINDGEN_COMPONENT_TYPE : [u8; 415] = *
+        __WIT_BINDGEN_COMPONENT_TYPE : [u8; 908] = *
         b"\
-\0asm\x0d\0\x01\0\0\x19\x16wit-component-encoding\x04\0\x07\xa2\x02\x01A\x02\x01\
-A\x04\x01B\x08\x01ps\x01px\x01pu\x01q\x07\x07boolean\x01\x7f\0\x07integer\x01x\0\
+\0asm\x0d\0\x01\0\0\x19\x16wit-component-encoding\x04\0\x07\x8f\x06\x01A\x02\x01\
+A\x0a\x01B\x08\x01ps\x01px\x01pu\x01q\x07\x07boolean\x01\x7f\0\x07integer\x01x\0\
 \x05float\x01u\0\x04text\x01s\0\x05texts\x01\0\0\x08integers\x01\x01\0\x06floats\
 \x01\x02\0\x04\0\x05value\x03\0\x03\x01k\x04\x01@\x01\x02ids\0\x05\x04\0\x03get\x01\
-\x06\x03\0\x1emod-server:config/config@0.3.0\x05\0\x01B\x07\x01j\0\x01s\x01C\0\0\
-\0\x04\0\x04init\x01\x01\x01@\x01\x04tickw\x01\0\x04\0\x04tick\x01\x02\x01C\0\x01\
-\0\x04\0\x08shutdown\x01\x03\x04\0!mod-server:module/lifecycle@0.3.0\x05\x01\x04\
-\0\x1emod-server:module/module@0.3.0\x04\0\x0b\x0c\x01\0\x06module\x03\0\0\0G\x09\
-producers\x01\x0cprocessed-by\x02\x0dwit-component\x070.264.0\x10wit-bindgen-rus\
-t\x060.64.0";
+\x06\x03\0\x1emod-server:config/config@0.3.0\x05\0\x01B\x0f\x01p}\x01o\x03zzz\x01\
+q\x08\x07boolean\x01\x7f\0\x06signed\x01x\0\x08unsigned\x01w\0\x05float\x01u\0\x04\
+text\x01s\0\x05bytes\x01\0\0\x04uuid\x01s\0\x03pos\x01\x01\0\x04\0\x06scalar\x03\
+\0\x02\x01p\x03\x01q\x02\x03one\x01\x03\0\x04many\x01\x04\0\x04\0\x05value\x03\0\
+\x05\x01r\x02\x04names\x05value\x06\x04\0\x05field\x03\0\x07\x01p\x08\x01r\x02\x04\
+names\x06fields\x09\x04\0\x06packet\x03\0\x0a\x01ps\x01r\x03\x07channels\x07vers\
+ions\x08features\x0c\x04\0\x0anegotiated\x03\0\x0d\x03\0\x1fmod-server:channels/\
+types@0.3.0\x05\x01\x02\x03\0\x01\x06packet\x02\x03\0\x01\x0anegotiated\x01B\x0d\
+\x02\x03\x02\x01\x02\x04\0\x06packet\x03\0\0\x02\x03\x02\x01\x03\x04\0\x0anegoti\
+ated\x03\0\x02\x01j\0\x01s\x01@\x03\x06players\x07channels\x06packet\x01\0\x04\x04\
+\0\x04send\x01\x05\x01k\x03\x01@\x02\x06players\x07channels\0\x06\x04\0\x06activ\
+e\x01\x07\x01ps\x01@\x01\x07channels\0\x08\x04\0\x07players\x01\x09\x03\0\"mod-s\
+erver:channels/channels@0.3.0\x05\x04\x01B\x07\x01j\0\x01s\x01C\0\0\0\x04\0\x04i\
+nit\x01\x01\x01@\x01\x04tickw\x01\0\x04\0\x04tick\x01\x02\x01C\0\x01\0\x04\0\x08\
+shutdown\x01\x03\x04\0!mod-server:module/lifecycle@0.3.0\x05\x05\x04\0\x1emod-se\
+rver:module/module@0.3.0\x04\0\x0b\x0c\x01\0\x06module\x03\0\0\0G\x09producers\x01\
+\x0cprocessed-by\x02\x0dwit-component\x070.264.0\x10wit-bindgen-rust\x060.64.0";
         #[cfg(not(target_family = "wasm"))] const _ : () = { #[unsafe (export_name =
         "__wit_bindgen_world_mod_serverX3AmoduleX400X2E3X2E0X2Fmodule")] unsafe extern
         "C" fn __wit_bindgen_world(len : * mut usize) -> * const u8 { if ! len.is_null()
@@ -460,15 +1174,27 @@ pub use __export_module_impl as export;
 )]
 #[doc(hidden)]
 #[allow(clippy::octal_escapes)]
-pub static __WIT_BINDGEN_COMPONENT_TYPE: [u8; 381] = *b"\
-\0asm\x0d\0\x01\0\0\x19\x16wit-component-encoding\x04\0\x07\xe0\x01\x01A\x02\x01\
-A\x02\x01B\x08\x01ps\x01px\x01pu\x01q\x07\x07boolean\x01\x7f\0\x07integer\x01x\0\
+pub static __WIT_BINDGEN_COMPONENT_TYPE: [u8; 874] = *b"\
+\0asm\x0d\0\x01\0\0\x19\x16wit-component-encoding\x04\0\x07\xcd\x05\x01A\x02\x01\
+A\x08\x01B\x08\x01ps\x01px\x01pu\x01q\x07\x07boolean\x01\x7f\0\x07integer\x01x\0\
 \x05float\x01u\0\x04text\x01s\0\x05texts\x01\0\0\x08integers\x01\x01\0\x06floats\
 \x01\x02\0\x04\0\x05value\x03\0\x03\x01k\x04\x01@\x01\x02ids\0\x05\x04\0\x03get\x01\
-\x06\x03\0\x1emod-server:config/config@0.3.0\x05\0\x04\0>mod-server:module/modul\
-e-with-all-of-its-exports-removed@0.3.0\x04\0\x0b,\x01\0&module-with-all-of-its-\
-exports-removed\x03\0\0\0G\x09producers\x01\x0cprocessed-by\x02\x0dwit-component\
-\x070.264.0\x10wit-bindgen-rust\x060.64.0";
+\x06\x03\0\x1emod-server:config/config@0.3.0\x05\0\x01B\x0f\x01p}\x01o\x03zzz\x01\
+q\x08\x07boolean\x01\x7f\0\x06signed\x01x\0\x08unsigned\x01w\0\x05float\x01u\0\x04\
+text\x01s\0\x05bytes\x01\0\0\x04uuid\x01s\0\x03pos\x01\x01\0\x04\0\x06scalar\x03\
+\0\x02\x01p\x03\x01q\x02\x03one\x01\x03\0\x04many\x01\x04\0\x04\0\x05value\x03\0\
+\x05\x01r\x02\x04names\x05value\x06\x04\0\x05field\x03\0\x07\x01p\x08\x01r\x02\x04\
+names\x06fields\x09\x04\0\x06packet\x03\0\x0a\x01ps\x01r\x03\x07channels\x07vers\
+ions\x08features\x0c\x04\0\x0anegotiated\x03\0\x0d\x03\0\x1fmod-server:channels/\
+types@0.3.0\x05\x01\x02\x03\0\x01\x06packet\x02\x03\0\x01\x0anegotiated\x01B\x0d\
+\x02\x03\x02\x01\x02\x04\0\x06packet\x03\0\0\x02\x03\x02\x01\x03\x04\0\x0anegoti\
+ated\x03\0\x02\x01j\0\x01s\x01@\x03\x06players\x07channels\x06packet\x01\0\x04\x04\
+\0\x04send\x01\x05\x01k\x03\x01@\x02\x06players\x07channels\0\x06\x04\0\x06activ\
+e\x01\x07\x01ps\x01@\x01\x07channels\0\x08\x04\0\x07players\x01\x09\x03\0\"mod-s\
+erver:channels/channels@0.3.0\x05\x04\x04\0>mod-server:module/module-with-all-of\
+-its-exports-removed@0.3.0\x04\0\x0b,\x01\0&module-with-all-of-its-exports-remov\
+ed\x03\0\0\0G\x09producers\x01\x0cprocessed-by\x02\x0dwit-component\x070.264.0\x10\
+wit-bindgen-rust\x060.64.0";
 #[cfg(not(target_family = "wasm"))]
 const _: () = {
     #[unsafe(

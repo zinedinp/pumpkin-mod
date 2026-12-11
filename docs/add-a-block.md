@@ -55,6 +55,7 @@ assets/<ns>/lang/en_us.json                     its name
 | `render.light_opacity` | Light it takes away, 0-15. Defaults to 15 when `solid`, else 0. |
 | `render.layer` | `auto` (from the textures), or `solid`, `cutout`, `translucent`. |
 | `render.ambient_occlusion` | `false`: no corner shading (glowing blocks). |
+| `tags` | Block tags it is in, like `["minecraft:mineable/pickaxe", "minecraft:needs_iron_tool"]`: the right tool mines it fast, and with `requires_tool` only that tool gets drops. See [Tags](tags.md). |
 
 ## The assets
 
@@ -76,8 +77,7 @@ They follow vanilla's resource pack format:
 
 ## Limits today
 
-- One state per block, full cube or no collision: no custom shapes, block properties, sounds, loot tables, tags, recipes or block entities yet.
-- Ids follow registration order. Adding or removing a mod with blocks shifts the ids in existing worlds.
+- One state per block, full cube or no collision: no custom shapes, block properties, sounds, recipes or block entities yet.
 
 ## See also
 

@@ -9,7 +9,7 @@ Without any mod that adds lines, nothing is shown.
 ## Files
 
 ```text
-data/<ns>/look/*.json         rules: which lines to show for which blocks and entities
+data/<ns>/look/*.json         rules: which lines to show for which blocks, fluids and entities
 data/<ns>/look_panel.json     where the panel sits and which config options steer it (optional)
 assets/<ns>/lang/*.json       the texts of the lines
 ```
@@ -26,6 +26,7 @@ A line is a list of elements, placed left to right. Elements:
 | `{"progress": 0.4, "text": <component>, "color": "#rrggbb"}` | The bundle tooltip's bar, filled from 0 to 1, with text on it; wider when the text needs it. Without `color` it uses the bundle's fill sprites. |
 | `{"hearts": 14, "max": 20}` | Hearts with halves; past 10 hearts as a number. |
 | `{"space": 4}` | Empty width, in GUI pixels. |
+| `{"icon": "minecraft:icon/checkmark"}` | A GUI sprite, 9x9 (`assets/<ns>/textures/gui/sprites/<path>.png`); without namespace `minecraft`. |
 
 ## Rules
 
@@ -44,13 +45,27 @@ A line is a list of elements, placed left to right. Elements:
 | Field | Effect |
 | --- | --- |
 | `blocks` | Block ids, tags (`#minecraft:crops`), or `*` for every block. |
+| `fluids` | Fluid ids, tags (`#minecraft:water`) or `*`. `blocks: ["*"]` does not take fluids. While no rule names fluids, the panel looks through them. |
 | `entities` | Entity ids or `*` for every entity. |
-| `if` | A [source](#sources) that must be true. `!` in front: must be false. |
-| `enabled_if` | A bool option of the mod's `config.toml`; the rule counts only while it is on. Read live, so the panel follows the config screen at once. |
+| `if` | A [condition](#conditions) on the sources that must hold. |
+| `enabled_if` | A condition on the options of the mod's `config.toml` (`show_growth`, `detail_level >= 2`); the rule counts only while it holds. Read live, so the panel follows the config screen at once. An option the mod does not have counts as holding. |
 | `order` | Lines sort by it, lowest first (default 100), then by mod and file. |
 | `lines` | The lines, as above, with [values](#values) in them. |
 
-A rule needs `blocks` or `entities`. Rules of all mods add up.
+A rule needs `blocks`, `fluids` or `entities`. Rules of all mods add up. A rule whose conditions do not parse is logged and left out.
+
+## Conditions
+
+`if`, `enabled_if` and an element's `if` take the same small language:
+
+| Form | Holds when |
+| --- | --- |
+| `block.age` | The source is true: true, a number other than 0, a text that is not empty. |
+| `!block.age` | It is not. |
+| `block.age == block.age.max` | The comparison holds; `== != < <= > >=`. |
+| `a && b`, `a \|\| b` | Both, either. `&&` binds tighter; no parentheses. |
+
+The right side of a comparison is a source, a number (`3`, `-1.5`), `true`/`false`, or text in quotes (`'minecraft:farmer'`). Numbers compare as numbers, a bool as 1 or 0, the rest as text. A missing source is false, and so is every comparison with one.
 
 ## Values
 
@@ -66,7 +81,7 @@ In a rule, an element field may take a value instead of a constant:
 { "text": { "translate": "look.glance.growth", "with": [{ "value": "block.age", "of": "block.age.max", "format": "percent" }] } }
 ```
 
-Each element may have `"if": "<source>"` (or `"!<source>"`): it is shown only then.
+Each element may have `"if": "<condition>"`: it is shown only then.
 
 ### Sources
 
@@ -75,13 +90,29 @@ Each element may have `"if": "<source>"` (or `"!<source>"`): it is shown only th
 | `target.name` | The name, as the game shows it (a custom name for entities that have one). |
 | `target.id` | The block or entity id, e.g. `minecraft:wheat`. |
 | `target.mod` | The name of the mod that adds it; `Minecraft` for vanilla. |
-| `target.item` | The item that stands for it: the block's item, an entity's spawn egg. |
+| `target.item` | The item that stands for it: vanilla's pick-block item (wheat gives seeds, a wall torch the torch), a fluid's bucket, an entity's spawn egg, a dropped item's item. |
+| `player.sneaking` | The player sneaks. |
+| `look.details` | The details key is held (controls: *Look panel details*), or the player sneaks while the panel's `details_sneak` is on. |
 | `block.<property>` | A property of the block state, e.g. `block.age`, `block.facing`. A number when the property is one. |
 | `block.<property>.max` | The highest value the property takes on this block. |
-| `entity.health`, `entity.max_health` | The entity's health. |
-| `harvest.tool` | A tool item that mines the block, e.g. `minecraft:iron_pickaxe`; missing when no tool is needed. |
+| `block.state` | All properties as text: `facing=north, half=bottom`. |
+| `harvest.tool` | A tool item that mines the block, e.g. `minecraft:iron_pickaxe`; missing when no tool is needed and wood does. |
+| `harvest.tool.kind` | `pickaxe`, `axe`, `shovel`, `hoe`, `sword` or `shears`, whenever one fits. |
+| `harvest.tool.item` | The simplest tool that fits, e.g. `minecraft:wooden_shovel`. |
 | `harvest.needed` | The block drops only with the right tool. |
 | `harvest.ok` | What the player holds would get the drops. |
+| `harvest.unbreakable` | It cannot be broken (bedrock). |
+| `break.progress` | 0 to 1 while the player breaks it. |
+| `target.fluid` | The fluid, e.g. `minecraft:water` (flowing too). |
+| `fluid.level` | 0 to 8; 8 for a source or falling fluid. |
+| `fluid.source`, `fluid.falling` | It is a source; it falls. |
+| `entity.type` | The entity's id. |
+| `entity.health`, `entity.max_health` | The entity's health; not for armor stands. |
+| `entity.villager.profession`, `.level`, `.type` | A villager's (or zombie villager's) profession id, level 1-5 and biome type; `.profession.name` and `.level.name` as texts. |
+| `entity.tamed` | A wolf, cat, parrot or horse is tamed. |
+| `entity.fuse` | Ticks until primed TNT goes off. |
+| `entity.item`, `entity.item.count` | A dropped item's id and count. |
+| `entity.painting` | A painting's variant; `.title` and `.author` as texts. |
 
 A source that does not apply (no such property, a block where an entity is asked for) counts as missing: false for `if`, and an element that needs it is left out.
 
@@ -102,11 +133,15 @@ A source that does not apply (no such property, a block where an entity is asked
 
 | Field | Effect |
 | --- | --- |
-| `anchor` | `top_left`, `top` or `top_right`. |
-| `x`, `y` | Offset from the anchor, in GUI pixels. |
+| `anchor` | `top_left`, `top`, `top_right`, `left`, `center`, `right`, `bottom_left`, `bottom` or `bottom_right`. Only `top` stays clear of the boss bars. |
+| `x`, `y` | Offset from the anchor, in GUI pixels (up to ±1000): from an edge inwards, from a middle `+x` right and `+y` down. |
 | `scale` | Size, 0.5 to 2. |
+| `background_alpha` | The background's opacity, 0-255 (default 255); the frame stays. |
+| `details_sneak` | Sneaking counts as holding the details key. |
 | `server` | Ask the server for its lines. |
-| `options` | Which options of the mod's `config.toml` set `visible`, `anchor`, `scale` and `server`; read live. |
+| `options` | Which options of the mod's `config.toml` set `visible`, `anchor`, `x`, `y`, `scale`, `background_alpha`, `details_sneak` and `server`; read live. |
+
+Two keys in the controls screen work on the panel: one hides and shows it for the session (default: numpad 1), one held shows the details (`look.details`; unbound).
 
 Only one panel file counts: the first by mod id. Without one, the panel sits at the top with these defaults.
 

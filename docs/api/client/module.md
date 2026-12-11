@@ -47,5 +47,7 @@ pumpkin_mod_client::register_module!(MyModule);
 | `language` | The language changed; texts and the catalog follow |
 | `recipes` | The recipe registry changed |
 | `config` | The mod's config changed |
+| `channels(list<negotiated>)` | After joining a server: the mod [channels](channels.md) that are on, with version and features |
+| `packet(received)` | A packet on one of the mod's channels |
 
 Input reaches a module only where its panel takes it; everything else goes to the menu as in vanilla.

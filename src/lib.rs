@@ -6,6 +6,7 @@
 
 #[cfg(feature = "host")]
 pub mod activate;
+pub mod channel;
 pub mod config;
 pub mod deps;
 pub mod error;
@@ -30,8 +31,8 @@ pub use deps::Problem;
 pub use error::ModError;
 pub use installed::{InstalledMod, installed_mods};
 pub use manifest::{
-    Ai, Dependency, HOST_API, MODULES_API, Manifest, ManifestError, ModInfo, ModsState, ModuleKind,
-    ModuleRef, Modules, Native, Origin, OriginKind, Permission, Provides, Side,
+    Ai, ClientNeed, Dependency, HOST_API, MODULES_API, Manifest, ManifestError, ModInfo, ModsState,
+    ModuleKind, ModuleRef, Modules, Native, Origin, OriginKind, Permission, Provides, Side,
 };
 pub use pack::{PackStep, compile_crate, default_targets, pack_dir};
 pub use prepare::{

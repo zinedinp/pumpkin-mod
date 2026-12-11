@@ -6,4 +6,4 @@ pub mod look;
 pub mod mods;
 pub mod movement;
 pub mod swap;
-mod wire;
+pub(crate) mod wire;

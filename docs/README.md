@@ -11,11 +11,14 @@ Each page covers one thing a mod does, with the files and fields it needs. The [
 - [Make a weapon](make-a-weapon.md): attack damage, speed, durability
 - [Item functions](item-functions.md): two-handed and what follows
 - [Add a creative tab](add-a-creative-tab.md)
+- [Tags](tags.md): put blocks and items in tags
+- [Materials](materials.md): `melon:ingots/steel` and the like, made from tag prefixes and materials
 
 ## Code
 
 - [The `pumpkin-mod` tool](tool.md): start, check, link and pack a mod
 - [Module API](api/README.md): what client and server WASM modules can call
+- [Channels](channels.md): a mod's own network channels, their bit layout and the handshake at login
 
 ## Settings
 

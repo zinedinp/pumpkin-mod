@@ -32,6 +32,7 @@ set(Layer::BesideMenu, &panel.build());
 | `entity` | An entity of a type, turning toward the mouse like the inventory's player |
 | `field` | A text field (below) |
 | `hover` | The next `count` ops draw only while the mouse is over a region (or only while it is not) |
+| `fluid` | A fluid's still texture in its colour, 16x16; on hover its name and mod, plus extra lines |
 
 Layers: `beside-menu` draws after the menu and before its tooltips; `over-menu` draws over it, like a screen of its own. A `modal` layer takes every click and key. With `hides-menu` too, the menu is not drawn while the panel shows: Melon draws a screen's background in its place (the world blurred and dimmed), as JEI's recipe screen replaces the menu. Without such a panel the menu draws as in vanilla.
 
@@ -57,7 +58,11 @@ Vanilla's `EditBox`, kept by the host: cursor, selection, clipboard and scrollin
 
 ## text
 
-`width(text)` in the GUI font, `translate(key, args)` from the loaded lang files (the mod's included), `language()`.
+`width(text)` in the GUI font, `translate(key, args)` from the loaded lang files (the mod's included), `language()`, `advanced-tooltips()` (F3+H is on: show ids).
+
+## clipboard
+
+`set(text)` puts text on the system clipboard (JEI's copy id).
 
 ## key-mappings
 
@@ -65,4 +70,4 @@ Vanilla's `EditBox`, kept by the host: cursor, selection, clipboard and scrollin
 
 ## menu
 
-`current()` describes the open menu: its type and title, container id, slot count, its box (with the recipe book), the GUI size and scale (window pixels per GUI pixel, to snap to whole pixels) and the free space left and right of it (right of vanilla's effect column). `slots()` gives what its slots hold.
+`current()` describes the open menu: its type and title, container id, slot count, its box (with the recipe book), the GUI size and scale (window pixels per GUI pixel, to snap to whole pixels) and the free space left and right of it (right of vanilla's effect column). `slots()` gives what its slots hold, `carried()` the stack on the mouse.

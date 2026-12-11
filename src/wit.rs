@@ -38,6 +38,14 @@ pub const CLIENT: &[(&str, &str)] = &[
         include_str!("../wit/client/deps/gui/text-field.wit"),
     ),
     (
+        "client/deps/gui/clipboard.wit",
+        include_str!("../wit/client/deps/gui/clipboard.wit"),
+    ),
+    (
+        "client/deps/channels/channels.wit",
+        include_str!("../wit/client/deps/channels/channels.wit"),
+    ),
+    (
         "client/deps/gui/text.wit",
         include_str!("../wit/client/deps/gui/text.wit"),
     ),
@@ -81,12 +89,19 @@ pub const SERVER: &[(&str, &str)] = &[
         "server/deps/look/look.wit",
         include_str!("../wit/server/deps/look/look.wit"),
     ),
+    (
+        "server/deps/channels/channels.wit",
+        include_str!("../wit/server/deps/channels/channels.wit"),
+    ),
 ];
 
 /// The package of the client folder's top (`mod-client:module`) and its worlds.
 pub const CLIENT_WORLDS: (&str, &[&str]) = ("mod-client:module", &["module"]);
 /// The package of the server folder's top (`mod-server:module`) and its worlds.
-pub const SERVER_WORLDS: (&str, &[&str]) = ("mod-server:module", &["module", "look-provider"]);
+pub const SERVER_WORLDS: (&str, &[&str]) = (
+    "mod-server:module",
+    &["module", "look-provider", "channel-handler"],
+);
 
 #[cfg(test)]
 mod tests {

@@ -92,6 +92,7 @@ authors = ["Jemand"]
 license = "MIT"
 icon = "icon.png"               # ein PNG im Zip
 side = "both"                   # client | server | both
+client = "required"             # both-Mods: "optional" lässt Clients ohne den Mod rein
 api = 2                         # die Host-API, für die der Mod geschrieben ist
 source = "https://github.com/jemand/hello"   # Git-Link, für Open-Source-Mods
 permissions = ["fs.write.data"]
@@ -130,6 +131,7 @@ Regeln, die der Host prüft:
 - Module nur auf einer Seite, auf der der Mod läuft. `[provides.native] modules` nennt Module aus `[provides.modules]` als `<seite>/<name>`. `source = false` braucht mindestens ein vorgebautes Ziel. Vorgebaute Ziele sind `linux-x64`, `linux-arm64`, `windows-x64`, `macos-arm64`, `macos-x64` oder deren volle Triples.
 - `[origin]` ist Pflicht. Ports und Cleanroom-Umsetzungen verlinken das Original.
 - Das alte flache Format (`id = …` ganz oben) wird mit einem Verweis hierher abgelehnt.
+- `client = "optional"` nur bei `side = "both"`. Ein Mod, der Blöcke oder Items hinzufügt, ist auf dem Client trotzdem Pflicht.
 
 ## Abhängigkeiten
 
@@ -141,6 +143,19 @@ Versionen sind Semver-Bereiche (`"^1.2"`, `">=1.2, <2"`, `"*"`). Vor dem Start w
 - keine id ist doppelt installiert.
 
 **Ist etwas nicht erfüllt, startet das Spiel nicht.** Der Server (eigenständig oder in Melon integriert) verweigert den Start und nennt den Grund; Melon zeigt ihn, wenn sich die Welt nicht öffnen lässt. Der Launcher prüft zusätzlich vor dem Start und nennt jedes Problem in einem Pop-up. Optionale Abhängigkeiten müssen nur dann zur Version passen, wenn sie da sind.
+
+## Auf einen Server joinen
+
+Beim Login fragt ein Server mit Mods den Client, welche Mods und [Kanäle](docs/channels.md) er hat (`melon:mods`). Versionen passen nach Cargos Regel (`^`): Die 1.2.3 des Servers nimmt 1.2.3 bis unter 2.0.0.
+
+| | Fehlt beim Client | Version passt nicht |
+| --- | --- | --- |
+| Mod auf beiden Seiten (oder mit Blöcken/Items) | kommt nicht rein | kommt nicht rein |
+| Mod mit `client = "optional"` | kommt rein, still | kommt rein, Fehler im Chat, seine Kanäle aus |
+| Optionaler Kanal | kommt rein, Kanal aus | kommt rein, Fehler im Chat, Kanal aus |
+| Pflichtkanal | kommt nicht rein | kommt rein, Fehler im Chat, Kanal aus |
+
+Ein Vanilla-Client kommt rein, wenn nichts Pflicht ist; sonst heißt es, er solle mit Melon und diesen Mods joinen.
 
 ## Mod-Portal (geplant)
 
@@ -163,7 +178,7 @@ Ein offizielles Web-Portal, eingebaut in den Launcher, bietet verifizierte Mods 
 | Assets | ✅ Resource-Pack des Mods | |
 | Config | Schema, Werte-Datei, Config-Screen in Melon und im Launcher, Werte für Datendateien und Module | |
 | Mods-Screen | Melon: Liste, Details, Config (Titel- und Pausemenü); Launcher: Mod-Seite mit Details und Config | |
-| Module | [Modul-API](docs/api/README.md) (Client 0.2, Server 0.3) auf WASI 0.3; Client-Module in Melon mit Zeit- und Speichergrenzen; Server-Module in Pumpkins Mod-Host, mit der Plugin-API, wenn sie sie einschalten | weitere Schnittstellen, wie Mods sie brauchen |
+| Module | [Modul-API](docs/api/README.md) (Client und Server 0.3) auf WASI 0.3; Client-Module in Melon mit Zeit- und Speichergrenzen; Server-Module in Pumpkins Mod-Host, mit der Plugin-API, wenn sie sie einschalten | weitere Schnittstellen, wie Mods sie brauchen |
 | Native Module | dieselbe WIT-API wie WASM über pumpkin-native-wit, Bau mit `rustc` und Cache pro Modul, vorgebaut pro Ziel | Warnung und Zustimmung mit Berechtigungen, Anleitung |
 | Berechtigungen | deklariert und geprüft | durchgesetzt für WASM, angezeigt für Native |
 | Mod-Portal | | verifizierte Mods, Signatur, Richtlinien oben |

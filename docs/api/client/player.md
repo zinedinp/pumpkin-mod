@@ -16,6 +16,7 @@ What a module may do for the player. Everything goes out as a vanilla packet, so
 | `ghost` | Shows a recipe in the menu's grid as a ghost, like the recipe book | none |
 | `creative-slot` | Puts a stack into an inventory slot, in creative mode only | `client.inventory` |
 | `carry` | Puts a stack on the mouse in the creative menu (JEI's give mode `mouse-pickup`); vanilla's creative menu places it and sends the packets | `client.inventory` |
+| `clear-carried` | Deletes the stack on the mouse in the creative menu (JEI's delete by clicking the list); fails elsewhere | `client.inventory` |
 | `open-config` | Opens Melon's config screen of the module's mod | none |
 | `command` | Sends a command | `client.command` |
 | `sound` | Plays a UI sound | none |

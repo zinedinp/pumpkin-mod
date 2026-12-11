@@ -1,6 +1,6 @@
 [package]
 name = "pumpkin-mod-server"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.100.1"
 license = "MIT OR Apache-2.0"
@@ -13,6 +13,8 @@ description = "Guest side of the zip-mod server API (wit/server): the module tra
 [features]
 # Export look panel lines (`look::register_look!`).
 look = []
+# Get the packets of the mod's channels (`channels::register_channel_handler!`).
+channels = []
 # The Pumpkin plugin API (`plugin`, `plugin::register_plugin!`).
 plugin = ["dep:pumpkin-plugin-api"]
 

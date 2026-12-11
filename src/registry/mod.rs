@@ -8,8 +8,8 @@
 
 // TODO(mods): open spots, most important first.
 // - Cube shapes only (full, or none to walk through): no custom shapes,
-//   properties/multi-state, sounds (sound_type 27 = iron), map colour, tags
-//   (mineable/needs_tool), block entities. A block drops itself: the server
+//   properties/multi-state, sounds (sound_type 27 = iron), map colour,
+//   block entities. A block drops itself: the server
 //   does not load mods' datapacks, so their loot tables and recipes are not
 //   read.
 // - Caps (`extra::BLOCK_CAP`, `STATE_CAP`: 4096, `ITEM_CAP`: 4352) are
@@ -17,7 +17,9 @@
 //   the raw id, which Bedrock clients do not know.
 
 mod item;
+pub mod materials;
 pub mod movement;
+pub mod tags;
 
 pub use item::{ItemError, WeaponSpec, register_item_json};
 pub use pumpkin_data::extra::{Full, ItemTraits};
@@ -33,6 +35,7 @@ use pumpkin_data::data_component_impl::{
 };
 use pumpkin_data::extra;
 use pumpkin_data::item::Item;
+use pumpkin_data::tag::RegistryKey;
 use pumpkin_data::{Block, BlockState};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -77,6 +80,8 @@ pub struct BlockSpec {
     /// there is none. `false` drops nothing.
     pub drops: bool,
     pub render: RenderSpec,
+    /// Block tags it is in, like `minecraft:mineable/pickaxe`.
+    pub tags: Vec<String>,
 }
 
 /// The `render` part of a [`BlockSpec`].
@@ -107,6 +112,7 @@ impl Default for BlockSpec {
             collides: true,
             drops: true,
             render: RenderSpec::default(),
+            tags: Vec::new(),
         }
     }
 }
@@ -263,6 +269,7 @@ pub fn register_block(id: &str, spec: &BlockSpec) -> Result<&'static Block, Regi
             .insert(ids.first_state.as_u16(), spec.hints());
         (block, item)
     })?;
+    tags::tag(RegistryKey::Block, id, &spec.tags);
     Ok(block)
 }
 
@@ -297,11 +304,13 @@ struct BlockFile {
     spec: BlockSpec,
 }
 
-/// The `*.json` of `data/<ns>/<kind>/` in every namespace, sorted.
-/// Whether the mod extracted in `dir` adds blocks or items.
+/// Whether the mod extracted in `dir` adds blocks or items (its materials
+/// may make items).
 #[must_use]
 pub fn adds_ids(dir: &Path) -> bool {
-    !data_files(dir, "blocks").is_empty() || !data_files(dir, "items").is_empty()
+    ["blocks", "items", "materials"]
+        .iter()
+        .any(|kind| !data_files(dir, kind).is_empty())
 }
 
 /// A hash of every extra block (with its state count) and item, in id order; 0 when there are
@@ -340,6 +349,7 @@ pub fn fingerprint() -> u64 {
     }
 }
 
+/// The `*.json` of `data/<ns>/<kind>/` in every namespace, sorted.
 fn data_files(dir: &Path, kind: &str) -> Vec<PathBuf> {
     let Ok(namespaces) = std::fs::read_dir(dir.join("data")) else {
         return Vec::new();
@@ -363,9 +373,10 @@ fn data_files(dir: &Path, kind: &str) -> Vec<PathBuf> {
     files
 }
 
-/// Registers `data/<ns>/blocks/*.json`, `data/<ns>/items/*.json` and
-/// `data/<ns>/movements/*.json` of an extracted mod folder. A file that
-/// does not read is logged and skipped.
+/// Registers `data/<ns>/blocks/*.json`, `data/<ns>/items/*.json`, the
+/// materials ([`materials`]), the tags ([`tags`]) and
+/// `data/<ns>/movements/*.json` of an extracted mod folder, in that order.
+/// A file that does not read is logged and skipped.
 pub fn load_extracted_dir(dir: &Path) {
     for path in data_files(dir, "blocks") {
         let registered = read_data_file::<BlockFile>(&path)
@@ -379,6 +390,8 @@ pub fn load_extracted_dir(dir: &Path) {
             tracing::warn!("mod item {}: {e}", path.display());
         }
     }
+    materials::load_dir(dir);
+    tags::load_dir(dir);
     for path in data_files(dir, "movements") {
         let registered = read_data_file::<movement::MovementSpec>(&path)
             .and_then(|spec| movement::register_movement(spec).map_err(|e| format!("{e:?}")));

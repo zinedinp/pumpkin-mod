@@ -550,6 +550,7 @@ pub fn content_issues(manifest: &Manifest, dir: &Path) -> Vec<String> {
     }
     module_issues(manifest, dir, &mut issues);
     native_dir_issues(manifest, dir, &mut issues);
+    issues.extend(crate::channel::read_dir(dir, manifest.id()).1);
     issues
 }
 

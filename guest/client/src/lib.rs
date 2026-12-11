@@ -17,6 +17,7 @@
 //! The same crate builds as a WASM component (`wasm32-wasip3`) or as a
 //! native library (`[provides.native]`), against the same WIT.
 
+pub mod channels;
 pub mod panel_builder;
 
 #[cfg(not(target_family = "wasm"))]
@@ -31,7 +32,7 @@ pub mod wit {
 
 pub use panel_builder::PanelBuilder;
 pub use wit::mod_client::config::config;
-pub use wit::mod_client::gui::{key_mappings, menu, panel, text, text_field, types};
+pub use wit::mod_client::gui::{clipboard, key_mappings, menu, panel, text, text_field, types};
 pub use wit::mod_client::items::{catalog, icons, stack};
 pub use wit::mod_client::loot::loot_tables;
 pub use wit::mod_client::mods::data;

@@ -39,6 +39,16 @@ pub enum ManifestError {
     Invalid(Vec<String>),
 }
 
+/// `client`: whether a `both` mod needs its client half.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum ClientNeed {
+    #[default]
+    Required,
+    /// The mod also works on the server alone.
+    Optional,
+}
+
 /// `side`: where a mod runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -178,6 +188,12 @@ pub struct ModInfo {
     pub icon: Option<String>,
     #[serde(default)]
     pub side: Side,
+    /// For a `both` mod: whether a client must run it too. `optional` lets
+    /// clients without it join (the mod check stays silent) and turns a
+    /// version conflict into a chat warning; a mod that adds blocks or
+    /// items is always required.
+    #[serde(default)]
+    pub client: ClientNeed,
     /// The host API the mod is written for; it also sets the oldest rustc
     /// that builds its native source (`target::min_rustc`).
     pub api: u32,
@@ -458,6 +474,12 @@ impl Manifest {
             && !is_zip_path(icon, ".png")
         {
             issues.push(format!("[mod] icon `{icon}`: a .png path inside the zip"));
+        }
+        if info.client == ClientNeed::Optional && info.side != Side::Both {
+            issues.push(format!(
+                "[mod] client = \"optional\" is for a both mod, not a {} one",
+                info.side.name()
+            ));
         }
         if let Some(source) = &info.source
             && !is_https(source)
@@ -809,6 +831,11 @@ original = "https://example.com/mods/hello"
                 "source",
             ),
             ("side = \"both\"", "side = \"server\"", "client modules"),
+            (
+                "side = \"both\"",
+                "side = \"server\"\nclient = \"optional\"",
+                "for a both mod",
+            ),
             (
                 "server = [\"logic\", \"worldgen\"]",
                 "server = [\"logic\", \"logic\"]",

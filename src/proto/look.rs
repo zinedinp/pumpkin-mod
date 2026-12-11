@@ -93,6 +93,8 @@ pub enum Element {
     },
     /// Empty width in GUI pixels.
     Space(u32),
+    /// A GUI sprite id (like `minecraft:hud/heart/full`), drawn 9x9.
+    Icon(String),
 }
 
 /// Elements left to right.
@@ -153,6 +155,7 @@ impl Element {
             }
             Self::Hearts { value, max } => json!({ "hearts": value, "max": max }),
             Self::Space(width) => json!({ "space": width }),
+            Self::Icon(sprite) => json!({ "icon": sprite }),
         }
     }
 }
@@ -247,6 +250,7 @@ mod tests {
                         max: 20.0,
                     },
                     Element::Space(4),
+                    Element::Icon("minecraft:icon/checkmark".into()),
                 ],
             ],
         };
@@ -268,7 +272,7 @@ mod tests {
                         { "progress": 0.25, "text": "smelting", "color": "#ff8800" },
                         { "progress": 1.0 }
                     ],
-                    [{ "hearts": 14.0, "max": 20.0 }, { "space": 4 }]
+                    [{ "hearts": 14.0, "max": 20.0 }, { "space": 4 }, { "icon": "minecraft:icon/checkmark" }]
                 ]
             })
         );

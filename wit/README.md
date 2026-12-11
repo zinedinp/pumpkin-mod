@@ -3,16 +3,17 @@
 The module API, one folder per side in the usual WIT layout: the side's own package at the top, the packages it uses in `deps/`. The [docs](../docs/api/README.md) explain each interface.
 
 ```text
-client/                 mod-client:*@0.2.0, run by Melon
+client/                 mod-client:*@0.3.0, run by Melon
   module.wit            the world `module`: every import, the export `lifecycle`
   deps/                 config  mods  items  gui  player  recipes
-                        world-generation  loot  trading
+                        world-generation  loot  trading  channels
 server/                 mod-server:*@0.3.0, run by Pumpkin's mod host
-  module.wit            the worlds `module` (export `lifecycle`) and `look-provider`
-  deps/                 config  look
+  module.wit            the worlds `module` (export `lifecycle`), `look-provider`
+                        and `channel-handler`
+  deps/                 config  look  channels
 ```
 
-Packages that depend on others name them with `use mod-client:items/stack@0.2.0.{item-stack}`. Bindgen tools take the side's folder (`wit/client`, `wit/server`) and find `deps/` themselves.
+Packages that depend on others name them with `use mod-client:items/stack@0.3.0.{item-stack}`. Bindgen tools take the side's folder (`wit/client`, `wit/server`) and find `deps/` themselves.
 
 Where a client interface has a server counterpart, both files say so in their doc comment.
 

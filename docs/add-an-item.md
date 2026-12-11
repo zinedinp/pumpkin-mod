@@ -36,6 +36,7 @@ assets/<ns>/lang/en_us.json                     its name
 | `durability` | Uses before it breaks. Makes it unstackable. |
 | `weapon` | Attack damage and speed, see [Make a weapon](make-a-weapon.md). |
 | `two_handed` | Takes both hands, see [Item functions](item-functions.md). |
+| `tags` | Item tags it is in, like `["minecraft:planks"]`. See [Tags](tags.md). |
 | `components` | Vanilla data components, see below. |
 
 Every item gets these defaults, which `components` can replace:
@@ -93,8 +94,7 @@ List the item in the mod's tab, see [Add a creative tab](add-a-creative-tab.md):
 ## Limits today
 
 - No behaviour of its own beyond components and the host's [item functions](item-functions.md). Code-driven behaviour comes with WASM.
-- Recipes, loot tables and tags that name mod items are not tested yet.
-- Ids follow registration order. Adding or removing a mod with items shifts the ids in existing worlds.
+- Recipes and loot tables that name mod items are not tested yet.
 - At most 4096 mod items.
 
 ## See also
