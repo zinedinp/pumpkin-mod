@@ -109,7 +109,9 @@ Each element may have `"if": "<condition>"`: it is shown only then.
 | `entity.type` | The entity's id. |
 | `entity.health`, `entity.max_health` | The entity's health; not for armor stands. |
 | `entity.villager.profession`, `.level`, `.type` | A villager's (or zombie villager's) profession id, level 1-5 and biome type; `.profession.name` and `.level.name` as texts. |
-| `entity.tamed` | A wolf, cat, parrot or horse is tamed. |
+| `entity.tamed` | A wolf, cat, parrot, nautilus or horse is tamed. |
+| `entity.owner.uuid` | The UUID of the player who tamed a wolf, cat, parrot or nautilus, hyphenated (`069a79f4-44e9-4726-a5be-fca90e38aaf5`). |
+| `entity.owner` | That player's name, while they are in the player list. |
 | `entity.fuse` | Ticks until primed TNT goes off. |
 | `entity.item`, `entity.item.count` | A dropped item's id and count. |
 | `entity.painting` | A painting's variant; `.title` and `.author` as texts. |
@@ -163,7 +165,7 @@ What only the server knows, such as the items in a chest or how far a furnace is
 }
 ```
 
-An answer replaces that source's earlier lines for the same target; answers for another target are dropped, and lines no fresh answer repeats go after a second. At most 16 lines per source. Server lines hold constants only, no values. Texts with `translate` use the player's language and the mod's lang files.
+An answer replaces that source's earlier lines for the same target; answers for another target are dropped, and lines no fresh answer repeats go after a second. A server line equal to one a rule shows is left out, so a rule can show what the client knows (`entity.owner`) and the server's line stands in when it does not. At most 16 lines per source. Server lines hold constants only, no values. Texts with `translate` use the player's language and the mod's lang files.
 
 ## On other servers
 

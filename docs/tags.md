@@ -40,7 +40,23 @@ Vanilla's format, in `data/<ns>/tags/block/` and `data/<ns>/tags/item/` (`blocks
 
 A required entry that names nothing, and a tag that refers back to itself, are logged and skipped.
 
-Mod tags only add: a file adds its members to the tag whether vanilla has it or not. `replace` is read and ignored, so a mod cannot empty a vanilla tag.
+A file adds its members to the tag, whether vanilla has it or not. Two fields change what is there:
+
+| Field | Means |
+| --- | --- |
+| `"replace": true` | Vanilla's `replace`: the tag drops what it had so far (vanilla's members and earlier mods'), then takes this file's `values`. Later mods add again. |
+| `"remove": [...]` | NeoForge's `remove`, the same entries as `values`: those members are taken out, whichever mod adds them, before or after. |
+
+```json
+// data/minecraft/tags/block/mineable/shovel.json: dirt no longer digs fast with a shovel
+{ "values": [], "remove": ["minecraft:dirt"] }
+```
+
+A tag naming another tag took its members when it loaded: removing a block from `minecraft:sand` later does not take it out of the tags that include `#minecraft:sand`. Remove it from those too.
+
+## Binding
+
+Vanilla binds its tags when it loads them: each lookup is then a check against a finished list. Mod tags are bound the same way, once, before the first lookup after the mods loaded: every changed tag gets its whole member list, and lookups read it without a lock. Without mod tags a lookup costs one atomic load more than before; with them, a lookup of a changed tag is a binary search in its list, the others stay vanilla's. World generation, the game's tag checks, the tags sent to clients and recipe viewers all see the bound lists.
 
 ## Order
 
