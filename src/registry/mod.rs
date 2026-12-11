@@ -7,14 +7,11 @@
 //! order the same on both sides.
 
 // TODO(mods): open spots, most important first.
-// - Pump chunks store raw state ids. Ids come from registration order, so
-//   adding, removing or reordering a mod shifts every mod block in existing
-//   worlds. Store a name palette (or a per-world id->name table) and remap
-//   on load. Anvil already saves names.
 // - Cube shapes only (full, or none to walk through): no custom shapes,
-//   properties/multi-state, sounds (sound_type 27 = iron), map colour, loot
-//   table (drops nothing), tags (mineable/needs_tool), recipes, block
-//   entities.
+//   properties/multi-state, sounds (sound_type 27 = iron), map colour, tags
+//   (mineable/needs_tool), block entities. A block drops itself: the server
+//   does not load mods' datapacks, so their loot tables and recipes are not
+//   read.
 // - Caps (`extra::BLOCK_CAP`, `STATE_CAP`, `ITEM_CAP`) are fixed; `Full` is
 //   only a log line. Bedrock network ids for mod states are the raw id.
 
@@ -75,6 +72,9 @@ pub struct BlockSpec {
     pub requires_tool: bool,
     /// Entities collide with its full cube; `false` walks through it.
     pub collides: bool,
+    /// Broken, it drops what the loot table `<namespace>:blocks/<name>` says, or itself when
+    /// there is none. `false` drops nothing.
+    pub drops: bool,
     pub render: RenderSpec,
 }
 
@@ -104,6 +104,7 @@ impl Default for BlockSpec {
             blast_resistance: 6.0,
             requires_tool: false,
             collides: true,
+            drops: true,
             render: RenderSpec::default(),
         }
     }
@@ -249,7 +250,9 @@ pub fn register_block(id: &str, spec: &BlockSpec) -> Result<&'static Block, Regi
             states: std::slice::from_ref(state),
             flammable: None,
             experience: None,
-            loot_table: None,
+            loot_table: spec.drops.then(|| {
+                &*Box::leak(format!("{namespace}:blocks/{path}").into_boxed_str())
+            }),
             property_slots: &[],
         }));
         HINTS
@@ -411,6 +414,17 @@ mod tests {
             block.id
         );
         assert_eq!(register_block("", &spec), Err(RegisterError::EmptyId));
+        assert_eq!(block.loot_table, Some("hello:blocks/stealframe"));
+    }
+
+    #[test]
+    fn a_block_without_drops_has_no_loot_table() {
+        let spec = BlockSpec {
+            drops: false,
+            ..BlockSpec::default()
+        };
+        let block = register_block("hello:no_drops", &spec).unwrap();
+        assert_eq!(block.loot_table, None);
     }
 
     #[test]

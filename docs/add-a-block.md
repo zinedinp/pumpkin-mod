@@ -30,6 +30,7 @@ assets/<ns>/lang/en_us.json                     its name
   "blast_resistance": 6.0,
   "requires_tool": false,
   "collides": true,
+  "drops": true,
   "render": {
     "solid": true,
     "occludes": true,
@@ -47,6 +48,7 @@ assets/<ns>/lang/en_us.json                     its name
 | `blast_resistance` | Resistance to explosions. |
 | `requires_tool` | Drops only when mined with the right tool. |
 | `collides` | `false`: entities walk through it (like plants). |
+| `drops` | Broken, it drops itself. `false`: nothing. |
 | `render.solid` | A full opaque cube: faces against it are hidden and it darkens the corners next to it. `false` for glass-like blocks. |
 | `render.occludes` | Hides what is behind it from culling. Defaults to `solid`. |
 | `render.luminance` | Light it gives off, 0-15. |
