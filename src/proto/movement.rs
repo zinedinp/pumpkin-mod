@@ -11,6 +11,8 @@
 //!
 //! One tag byte, then `VarInt`s and `VarInt`-prefixed UTF-8 strings.
 
+use super::wire::{self, read_var_int, take, write_str, write_var_int};
+
 /// The plugin channel.
 pub const CHANNEL: &str = "melon:movement";
 
@@ -42,6 +44,12 @@ impl std::fmt::Display for DecodeError {
 }
 
 impl std::error::Error for DecodeError {}
+
+impl From<&'static str> for DecodeError {
+    fn from(error: &'static str) -> Self {
+        Self(error)
+    }
+}
 
 impl MovementPayload {
     #[must_use]
@@ -98,51 +106,8 @@ impl MovementPayload {
     }
 }
 
-const fn take<'a>(r: &mut &'a [u8], n: usize) -> Result<&'a [u8], DecodeError> {
-    if r.len() < n {
-        return Err(DecodeError("truncated"));
-    }
-    let (head, rest) = r.split_at(n);
-    *r = rest;
-    Ok(head)
-}
-
-fn write_var_int(out: &mut Vec<u8>, value: i32) {
-    let mut v = value as u32;
-    loop {
-        if v & !0x7f == 0 {
-            out.push(v as u8);
-            return;
-        }
-        out.push((v as u8 & 0x7f) | 0x80);
-        v >>= 7;
-    }
-}
-
-fn read_var_int(r: &mut &[u8]) -> Result<i32, DecodeError> {
-    let mut value = 0u32;
-    for shift in (0..35).step_by(7) {
-        let byte = take(r, 1)?[0];
-        value |= u32::from(byte & 0x7f) << shift;
-        if byte & 0x80 == 0 {
-            return Ok(value as i32);
-        }
-    }
-    Err(DecodeError("VarInt too long"))
-}
-
-fn write_str(out: &mut Vec<u8>, s: &str) {
-    write_var_int(out, s.len() as i32);
-    out.extend_from_slice(s.as_bytes());
-}
-
 fn read_str(r: &mut &[u8]) -> Result<String, DecodeError> {
-    let len = usize::try_from(read_var_int(r)?)
-        .ok()
-        .filter(|n| *n <= MAX_ID)
-        .ok_or(DecodeError("id too long"))?;
-    let bytes = take(r, len)?;
-    String::from_utf8(bytes.to_vec()).map_err(|_| DecodeError("id not UTF-8"))
+    Ok(wire::read_str(r, MAX_ID)?)
 }
 
 #[cfg(test)]

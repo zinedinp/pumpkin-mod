@@ -3,5 +3,7 @@
 //! host, the client's in Melon.
 
 pub mod look;
+pub mod mods;
 pub mod movement;
 pub mod swap;
+mod wire;

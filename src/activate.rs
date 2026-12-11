@@ -9,9 +9,15 @@
 //! Data files see the config values loaded before (`prepare` or
 //! [`crate::live::load_all`]): `{"$config": "<option>"}` takes the value.
 
+use crate::manifest::Manifest;
 use crate::prepare::PreparedMod;
-use crate::registry::load_extracted_dir;
+use crate::proto::mods::ModEntry;
+use crate::registry::{adds_ids, load_extracted_dir};
 use std::path::{Path, PathBuf};
+use std::sync::{PoisonError, RwLock};
+
+/// The mods of the last [`register_data`], for the mod check at login.
+static ACTIVE: RwLock<Vec<ModEntry>> = RwLock::new(Vec::new());
 
 /// Registers the JSON blocks of already extracted mod folders.
 /// Repeating a folder is a no-op.
@@ -19,26 +25,49 @@ use std::path::{Path, PathBuf};
 /// The ids must match between a client and its server, so the order and the
 /// set do not depend on the caller: folders sorted, and only mods that run on
 /// a server (a client-only mod's blocks would shift every later id).
-pub fn register_data(extracted: impl IntoIterator<Item = impl AsRef<Path>>) {
+///
+/// It also records the mods, by id, for [`active`], and returns them.
+pub fn register_data(extracted: impl IntoIterator<Item = impl AsRef<Path>>) -> Vec<ModEntry> {
     let mut dirs: Vec<PathBuf> = extracted
         .into_iter()
         .map(|dir| dir.as_ref().to_owned())
-        .filter(|dir| runs_on_server(dir))
         .collect();
     dirs.sort();
     dirs.dedup();
+    let mut active = Vec::new();
     for dir in &dirs {
-        load_extracted_dir(dir);
+        let manifest = read_manifest(dir);
+        // A folder without a readable manifest counts as running everywhere.
+        let on_server = manifest
+            .as_ref()
+            .is_none_or(|manifest| manifest.info.side.on_server());
+        if on_server {
+            load_extracted_dir(dir);
+        }
+        if let Some(manifest) = manifest {
+            active.push(ModEntry::of(&manifest, on_server && adds_ids(dir)));
+        }
     }
+    active.sort_by(|a, b| a.id.cmp(&b.id));
+    ACTIVE
+        .write()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone_from(&active);
+    active
 }
 
-/// Whether the mod extracted in `dir` runs on a server; a folder without a
-/// readable manifest counts as running everywhere.
-fn runs_on_server(dir: &Path) -> bool {
-    std::fs::read_to_string(dir.join(crate::prepare::MANIFEST))
-        .ok()
-        .and_then(|text| crate::manifest::Manifest::parse(&text).ok())
-        .is_none_or(|manifest| manifest.info.side.on_server())
+/// The mods the last [`register_data`] saw, by id: what this process runs.
+#[must_use]
+pub fn active() -> Vec<ModEntry> {
+    ACTIVE
+        .read()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
+}
+
+fn read_manifest(dir: &Path) -> Option<Manifest> {
+    let text = std::fs::read_to_string(dir.join(crate::prepare::MANIFEST)).ok()?;
+    Manifest::parse(&text).ok()
 }
 
 /// [`register_data`] for the folders of `mods`.
@@ -93,10 +122,32 @@ mod tests {
             r#"{"id":"act_client:b"}"#,
         )
         .unwrap();
-        assert!(runs_on_server(Path::new("no/such/mod")));
-        assert!(!runs_on_server(dir.path()));
-        register_data([dir.path()]);
+        let active = register_data([dir.path()]);
         assert!(pumpkin_data::Block::from_registry_key("act_client:b").is_none());
+        assert_eq!(active.len(), 1);
+        assert_eq!(active[0].side, crate::manifest::Side::Client);
+        assert!(!active[0].adds_ids, "its blocks are not registered");
+    }
+
+    #[test]
+    fn a_mod_with_blocks_is_recorded_as_adding_ids() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("data/act_ids/blocks")).unwrap();
+        std::fs::write(
+            dir.path().join("melon-mod.toml"),
+            "[mod]\nid = \"act_ids\"\nversion = \"1.0.0\"\napi = 2\n[provides]\ndatapack = true\n[origin]\nai = \"none\"\nkind = \"original\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("data/act_ids/blocks/b.json"),
+            r#"{"id":"act_ids:b"}"#,
+        )
+        .unwrap();
+        let active = register_data([dir.path()]);
+        assert_eq!(active.len(), 1);
+        assert!(active[0].adds_ids);
+        assert!(active[0].shared());
+        assert_ne!(crate::registry::fingerprint(), 0);
     }
 
     #[test]

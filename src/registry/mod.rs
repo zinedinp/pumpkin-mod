@@ -294,6 +294,48 @@ struct BlockFile {
 }
 
 /// The `*.json` of `data/<ns>/<kind>/` in every namespace, sorted.
+/// Whether the mod extracted in `dir` adds blocks or items.
+#[must_use]
+pub fn adds_ids(dir: &Path) -> bool {
+    !data_files(dir, "blocks").is_empty() || !data_files(dir, "items").is_empty()
+}
+
+/// A hash of every extra block (with its state count) and item, in id order; 0 when there are
+/// none. A client and its server must agree on it: equal hashes mean equal ids.
+#[must_use]
+pub fn fingerprint() -> u64 {
+    const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
+    const PRIME: u64 = 0x0100_0000_01b3;
+    let mut hash = OFFSET;
+    let mut feed = |bytes: &[u8]| {
+        for byte in bytes {
+            hash = (hash ^ u64::from(*byte)).wrapping_mul(PRIME);
+        }
+    };
+    let mut any = false;
+    let mut last: Option<&str> = None;
+    for state in extra::state_ids() {
+        let name = extra::block_of_state(state).map_or("?", |block| block.name);
+        if last != Some(name) {
+            feed(b"b");
+            feed(name.as_bytes());
+            last = Some(name);
+        }
+        feed(b".");
+        any = true;
+    }
+    for item in (extra::ITEM_BASE..).map_while(extra::item) {
+        feed(b"i");
+        feed(item.registry_key.as_bytes());
+        any = true;
+    }
+    match hash {
+        _ if !any => 0,
+        0 => 1,
+        hash => hash,
+    }
+}
+
 fn data_files(dir: &Path, kind: &str) -> Vec<PathBuf> {
     let Ok(namespaces) = std::fs::read_dir(dir.join("data")) else {
         return Vec::new();
