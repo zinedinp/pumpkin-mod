@@ -4,14 +4,16 @@
 //! references and `{"id": .., "required": false}` entries. The tag's name is
 //! `<ns>:<path below the registry folder>`.
 //!
-//! Tags only add: a mod's file adds its members to the tag, whether vanilla
-//! has it or not (`replace` is read and ignored). They are kept in
-//! [`pumpkin_data::extra::tags`], where vanilla's tag lookups find them.
+//! A mod's file adds its members to the tag, whether vanilla has it or not;
+//! `"replace": true` drops what the tag had before, and `"remove": [...]`
+//! (NeoForge's field, the same entries as `values`) takes members out,
+//! whoever adds them. The changes go to [`pumpkin_data::extra::tags`], which
+//! binds them for vanilla's tag lookups.
 
 use pumpkin_data::Block;
 use pumpkin_data::extra::tags as store;
 use pumpkin_data::item::Item;
-use pumpkin_data::tag::{RegistryKey, get_tag_ids};
+use pumpkin_data::tag::RegistryKey;
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -26,9 +28,10 @@ const REGISTRIES: &[(RegistryKey, &[&str])] = &[
 #[derive(Debug, Deserialize)]
 struct TagFile {
     #[serde(default)]
-    #[allow(dead_code, reason = "vanilla's field; mod tags only add")]
     replace: bool,
     values: Vec<Entry>,
+    #[serde(default)]
+    remove: Vec<Entry>,
 }
 
 /// One entry of a tag file's `values`.
@@ -80,22 +83,10 @@ fn id_of(registry: RegistryKey, name: &str) -> Option<u16> {
     }
 }
 
-/// The members `tag` has now: vanilla's, then what mods added.
+/// The members `tag` has now: vanilla's with what mods changed so far.
 #[must_use]
 pub fn members(registry: RegistryKey, tag: &str) -> Option<Vec<u16>> {
-    let tag = full(tag.strip_prefix('#').unwrap_or(tag));
-    let vanilla = get_tag_ids(registry, &tag);
-    let added = store::members(registry, &tag);
-    if vanilla.is_none() && added.is_none() {
-        return None;
-    }
-    let mut ids: Vec<u16> = vanilla.map(<[u16]>::to_vec).unwrap_or_default();
-    for id in added.into_iter().flatten() {
-        if !ids.contains(&id) {
-            ids.push(id);
-        }
-    }
-    Some(ids)
+    store::current(registry, tag)
 }
 
 /// Adds `name` (a block or item id) to each of `tags`; a tag may start with
@@ -182,20 +173,31 @@ pub fn load_dir(dir: &Path) {
         for (name, path) in &files {
             match super::read_data_file::<TagFile>(path) {
                 Ok(file) => {
-                    parsed.insert(name.clone(), file.values);
+                    parsed.insert(name.clone(), file);
                 }
                 Err(e) => tracing::warn!("mod tag {}: {e}", path.display()),
             }
         }
+        let values = parsed
+            .iter()
+            .map(|(name, file)| (name.clone(), file.values.clone()))
+            .collect();
         let mut resolver = Resolver {
             registry,
-            files: &parsed,
+            files: &values,
             done: BTreeMap::new(),
             open: HashSet::new(),
         };
-        for name in parsed.keys() {
+        for (name, file) in &parsed {
+            if file.replace {
+                store::replace(registry, name);
+            }
             let ids = resolver.resolve(name);
             store::add(registry, name, &ids);
+            if !file.remove.is_empty() {
+                let gone = resolver.entries(name, &file.remove, false);
+                store::remove(registry, name, &gone);
+            }
         }
     }
 }
@@ -218,6 +220,15 @@ impl Resolver<'_> {
             return Vec::new();
         };
         self.open.insert(name.to_owned());
+        let ids = self.entries(name, entries, true);
+        self.open.remove(name);
+        self.done.insert(name.to_owned(), ids.clone());
+        ids
+    }
+
+    /// The ids `entries` of tag `name` stand for; with `warn`, a required
+    /// entry that names nothing is logged.
+    fn entries(&mut self, name: &str, entries: &[Entry], warn: bool) -> Vec<u16> {
         let mut ids = Vec::new();
         for entry in entries {
             let found = if let Some(tag) = entry.id().strip_prefix('#') {
@@ -242,14 +253,12 @@ impl Resolver<'_> {
                         }
                     }
                 }
-                None if entry.required() => {
+                None if warn && entry.required() => {
                     tracing::warn!("mod tag {name}: `{}` names nothing", entry.id());
                 }
                 None => {}
             }
         }
-        self.open.remove(name);
-        self.done.insert(name.to_owned(), ids.clone());
         ids
     }
 }
@@ -296,6 +305,31 @@ mod tests {
         let loop_a = members(RegistryKey::Block, "#tagtest:loop_a").unwrap();
         assert!(loop_a.contains(&Block::STONE.id.as_u16()));
         assert!(loop_a.contains(&Block::DIRT.id.as_u16()));
+    }
+
+    #[test]
+    fn a_tag_file_replaces_and_removes() {
+        let dir = tempfile::tempdir().unwrap();
+        write(
+            dir.path(),
+            "data/minecraft/tags/item/wool_carpets.json",
+            r##"{"replace": true, "values": ["minecraft:white_carpet", "minecraft:red_carpet"]}"##,
+        );
+        write(
+            dir.path(),
+            "data/minecraft/tags/block/mineable/shovel.json",
+            r##"{"values": [], "remove": ["minecraft:dirt", "#minecraft:sand"]}"##,
+        );
+        load_dir(dir.path());
+        let carpets = members(RegistryKey::Item, "minecraft:wool_carpets").unwrap();
+        assert_eq!(carpets, [Item::WHITE_CARPET.id, Item::RED_CARPET.id]);
+        let shovel = members(RegistryKey::Block, "minecraft:mineable/shovel").unwrap();
+        assert!(!shovel.contains(&Block::DIRT.id.as_u16()));
+        assert!(!shovel.contains(&Block::SAND.id.as_u16()));
+        assert!(shovel.contains(&Block::GRAVEL.id.as_u16()));
+        use pumpkin_data::tag::Taggable;
+        assert!(!Block::DIRT.has_tag(&pumpkin_data::tag::Block::MINECRAFT_MINEABLE_SHOVEL));
+        assert!(!Item::BLUE_CARPET.has_tag(&pumpkin_data::tag::Item::MINECRAFT_WOOL_CARPETS));
     }
 
     #[test]
