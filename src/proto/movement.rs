@@ -6,6 +6,8 @@
 //!   when the list changes.
 //! - `Start` (client → server): the player began a state.
 //! - `Started` (server → client): another player began one, for its look.
+//! - `Denied` (server → client): the server did not grant a `Start` (unknown
+//!   state or cooling down); the client should stop it.
 //!
 //! One tag byte, then `VarInt`s and `VarInt`-prefixed UTF-8 strings.
 
@@ -22,11 +24,13 @@ pub enum MovementPayload {
     Allowed(Vec<String>),
     Start { id: String },
     Started { entity_id: i32, id: String },
+    Denied { id: String },
 }
 
 const ALLOWED: u8 = 0;
 const START: u8 = 1;
 const STARTED: u8 = 2;
+const DENIED: u8 = 3;
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct DecodeError(&'static str);
@@ -60,6 +64,10 @@ impl MovementPayload {
                 write_var_int(&mut out, *entity_id);
                 write_str(&mut out, id);
             }
+            Self::Denied { id } => {
+                out.push(DENIED);
+                write_str(&mut out, id);
+            }
         }
         out
     }
@@ -79,6 +87,7 @@ impl MovementPayload {
                 entity_id: read_var_int(r)?,
                 id: read_str(r)?,
             },
+            DENIED => Self::Denied { id: read_str(r)? },
             _ => return Err(DecodeError("unknown tag")),
         };
         if r.is_empty() {
@@ -150,6 +159,9 @@ mod tests {
             },
             MovementPayload::Started {
                 entity_id: -7,
+                id: "example:dodge".into(),
+            },
+            MovementPayload::Denied {
                 id: "example:dodge".into(),
             },
         ] {

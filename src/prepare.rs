@@ -11,7 +11,8 @@ use std::time::Instant;
 use tracing::{info, warn};
 use zip::ZipArchive;
 
-const MANIFEST: &str = "melon-mod.toml";
+/// A mod's manifest, at the root of its zip and its extracted folder.
+pub const MANIFEST: &str = "melon-mod.toml";
 
 /// One timed step for the loading screen / server log.
 #[derive(Debug, Clone)]

@@ -15,9 +15,6 @@
 //   properties/multi-state, sounds (sound_type 27 = iron), map colour, loot
 //   table (drops nothing), tags (mineable/needs_tool), recipes, block
 //   entities.
-// - Server-only mods shift ids on the client: Melon prepares with
-//   `Side::Both`, the server with `Side::Server`. Ids must come from one
-//   side-independent list (e.g. every enabled mod's `data/` blocks).
 // - Caps (`extra::BLOCK_CAP`, `STATE_CAP`, `ITEM_CAP`) are fixed; `Full` is
 //   only a log line. Bedrock network ids for mod states are the raw id.
 
