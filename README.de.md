@@ -157,6 +157,8 @@ Beim Login fragt ein Server mit Mods den Client, welche Mods und [Kanäle](docs/
 
 Ein Vanilla-Client kommt rein, wenn nichts Pflicht ist; sonst heißt es, er solle mit Melon und diesen Mods joinen.
 
+Nach dem Login meldet Melon seine Mods zusätzlich auf Vanilla-Art, im `minecraft:mod_list` von 26.4: sich selbst als `melon:melon`, jeden Mod als `melon:<id>` mit `melon:version`, `melon:side`, `melon:client` und `melon:adds_ids` (`proto::mod_list`). Das entscheidet nichts; der Server hält es für seine Berichte fest (Vanillas `ClientDebugInfo`, `brand(N mods)`), wie bei jedem Client.
+
 ## Mod-Portal (geplant)
 
 Ein offizielles Web-Portal, eingebaut in den Launcher, bietet verifizierte Mods an. Downloads sind signiert (minisign, wie die anderen Kataloge des Launchers). Richtlinien für Uploads:
