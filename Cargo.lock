@@ -1002,6 +1002,7 @@ dependencies = [
 [[package]]
 name = "pumpkin-codecs"
 version = "0.3.0+26.4-26.70"
+source = "git+https://github.com/zinedinp/Pumpkin?branch=mod-zip#14ffb9788f9d0daf22e6da972cd1352bd87041af"
 dependencies = [
  "serde_json",
  "tracing",
@@ -1010,6 +1011,7 @@ dependencies = [
 [[package]]
 name = "pumpkin-data"
 version = "0.3.0+26.4-26.70"
+source = "git+https://github.com/zinedinp/Pumpkin?branch=mod-zip#14ffb9788f9d0daf22e6da972cd1352bd87041af"
 dependencies = [
  "arc-swap",
  "crc32c",
@@ -1051,6 +1053,7 @@ dependencies = [
 [[package]]
 name = "pumpkin-nbt"
 version = "0.3.0+26.4-26.70"
+source = "git+https://github.com/zinedinp/Pumpkin?branch=mod-zip#14ffb9788f9d0daf22e6da972cd1352bd87041af"
 dependencies = [
  "bytes",
  "flate2",
@@ -1063,6 +1066,7 @@ dependencies = [
 [[package]]
 name = "pumpkin-util"
 version = "0.3.0+26.4-26.70"
+source = "git+https://github.com/zinedinp/Pumpkin?branch=mod-zip#14ffb9788f9d0daf22e6da972cd1352bd87041af"
 dependencies = [
  "bytes",
  "colored",
