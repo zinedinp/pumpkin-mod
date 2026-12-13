@@ -2,7 +2,7 @@
 
 use crate::panel::{
     Content, CycleOp, FieldOp, FillOp, HoverOp, ItemOp, KeyBinding, KeyWhen, Op, ProgressOp,
-    Region, SpriteOp, TextOp, TextureOp, TooltipOp,
+    NavGroup, Region, SpriteOp, TextOp, TextureOp, TooltipOp,
 };
 use crate::stack::ItemStack;
 use crate::types::{Align, Direction, Rect};
@@ -158,6 +158,8 @@ impl PanelBuilder {
             rect,
             scroll,
             hover: None,
+            nav: None,
+            nav_skip: false,
         });
         self
     }
@@ -175,7 +177,30 @@ impl PanelBuilder {
             rect,
             scroll,
             hover: Some(color),
+            nav: None,
+            nav_skip: false,
         });
+        self
+    }
+
+    /// Puts the last region in the keys' and a controller's group `name`, `order`
+    /// placing it among the menu's (vanilla's are 0 to 11, Melon's own from 100).
+    /// Without, Melon groups regions of one size next to each other on its own.
+    pub fn nav_group(&mut self, name: &str, order: i32) -> &mut Self {
+        if let Some(region) = self.regions.last_mut() {
+            region.nav = Some(NavGroup {
+                name: name.to_owned(),
+                order,
+            });
+        }
+        self
+    }
+
+    /// The keys and a controller pass the last region by; the mouse still clicks it.
+    pub fn nav_skip(&mut self) -> &mut Self {
+        if let Some(region) = self.regions.last_mut() {
+            region.nav_skip = true;
+        }
         self
     }
 

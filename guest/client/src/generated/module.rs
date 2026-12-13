@@ -2074,10 +2074,33 @@ pub mod mod_client {
                     }
                 }
             }
+            /// Where the keys and a controller find a region (26.4's slot
+            /// navigation): Tab and the bumpers go from group to group, the arrows
+            /// and the d-pad inside a group first, then on to the nearest region or
+            /// slot that way. Enter or the A button clicks it where it is.
+            #[derive(Clone)]
+            pub struct NavGroup {
+                /// Regions of one name are one group, across the module's panels.
+                pub name: _rt::String,
+                /// Where Tab finds it among the menu's groups, which vanilla
+                /// numbers 0 (the recipe book) to 11 (the hotbar); groups Melon
+                /// finds on its own come after, from 100.
+                pub order: i32,
+            }
+            impl ::core::fmt::Debug for NavGroup {
+                fn fmt(
+                    &self,
+                    f: &mut ::core::fmt::Formatter<'_>,
+                ) -> ::core::fmt::Result {
+                    f.debug_struct("NavGroup")
+                        .field("name", &self.name)
+                        .field("order", &self.order)
+                        .finish()
+                }
+            }
             /// Clicks and wheel turns inside `rect` belong to the module. Where
             /// regions overlap, the later one in the list wins.
-            #[repr(C)]
-            #[derive(Clone, Copy)]
+            #[derive(Clone)]
             pub struct Region {
                 pub id: u32,
                 pub rect: Rect,
@@ -2086,6 +2109,12 @@ pub mod mod_client {
                 /// Drawn over `rect` while the mouse is over it (ARGB), like a
                 /// slot's highlight; no event needed.
                 pub hover: ::core::option::Option<u32>,
+                /// Its group for the keys and a controller. None: Melon groups it
+                /// with the regions of its size beside it, as a grid of items.
+                pub nav: ::core::option::Option<NavGroup>,
+                /// The keys and a controller pass it by (a disabled button, a
+                /// region that only takes the wheel); the mouse still clicks it.
+                pub nav_skip: bool,
             }
             impl ::core::fmt::Debug for Region {
                 fn fmt(
@@ -2097,6 +2126,8 @@ pub mod mod_client {
                         .field("rect", &self.rect)
                         .field("scroll", &self.scroll)
                         .field("hover", &self.hover)
+                        .field("nav", &self.nav)
+                        .field("nav-skip", &self.nav_skip)
                         .finish()
                 }
             }
@@ -2817,22 +2848,25 @@ pub mod mod_client {
                             }
                         }
                     }
-                    let vec46 = regions0;
-                    let len46 = vec46.len();
-                    let layout46 = _rt::alloc::Layout::from_size_align(
-                            vec46.len() * 32,
-                            4,
+                    let vec48 = regions0;
+                    let len48 = vec48.len();
+                    let layout48 = _rt::alloc::Layout::from_size_align(
+                            vec48.len() * (32 + 5 * ::core::mem::size_of::<*const u8>()),
+                            ::core::mem::size_of::<*const u8>(),
                         )
                         .unwrap();
-                    let (result46, _cleanup46) = wit_bindgen::rt::Cleanup::new(layout46);
-                    for (i, e) in vec46.into_iter().enumerate() {
-                        let base = result46.add(i * 32);
+                    let (result48, _cleanup48) = wit_bindgen::rt::Cleanup::new(layout48);
+                    for (i, e) in vec48.into_iter().enumerate() {
+                        let base = result48
+                            .add(i * (32 + 5 * ::core::mem::size_of::<*const u8>()));
                         {
                             let Region {
                                 id: id44,
                                 rect: rect44,
                                 scroll: scroll44,
                                 hover: hover44,
+                                nav: nav44,
+                                nav_skip: nav_skip44,
                             } = e;
                             *base.add(0).cast::<i32>() = _rt::as_i32(id44);
                             let super::super::super::mod_client::gui::types::Rect {
@@ -2858,57 +2892,84 @@ pub mod mod_client {
                                     *base.add(24).cast::<u8>() = (0i32) as u8;
                                 }
                             };
+                            match nav44 {
+                                Some(e) => {
+                                    *base.add(32).cast::<u8>() = (1i32) as u8;
+                                    let NavGroup { name: name46, order: order46 } = e;
+                                    let vec47 = name46;
+                                    let ptr47 = vec47.as_ptr().cast::<u8>();
+                                    let len47 = vec47.len();
+                                    *base
+                                        .add(32 + 2 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<usize>() = len47;
+                                    *base
+                                        .add(32 + 1 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<*mut u8>() = ptr47.cast_mut();
+                                    *base
+                                        .add(32 + 3 * ::core::mem::size_of::<*const u8>())
+                                        .cast::<i32>() = _rt::as_i32(order46);
+                                }
+                                None => {
+                                    *base.add(32).cast::<u8>() = (0i32) as u8;
+                                }
+                            };
+                            *base
+                                .add(32 + 4 * ::core::mem::size_of::<*const u8>())
+                                .cast::<u8>() = (match nav_skip44 {
+                                true => 1,
+                                false => 0,
+                            }) as u8;
                         }
                     }
-                    let vec49 = keys0;
-                    let len49 = vec49.len();
-                    let layout49 = _rt::alloc::Layout::from_size_align(
-                            vec49.len() * (3 * ::core::mem::size_of::<*const u8>()),
+                    let vec51 = keys0;
+                    let len51 = vec51.len();
+                    let layout51 = _rt::alloc::Layout::from_size_align(
+                            vec51.len() * (3 * ::core::mem::size_of::<*const u8>()),
                             ::core::mem::size_of::<*const u8>(),
                         )
                         .unwrap();
-                    let (result49, _cleanup49) = wit_bindgen::rt::Cleanup::new(layout49);
-                    for (i, e) in vec49.into_iter().enumerate() {
-                        let base = result49
+                    let (result51, _cleanup51) = wit_bindgen::rt::Cleanup::new(layout51);
+                    for (i, e) in vec51.into_iter().enumerate() {
+                        let base = result51
                             .add(i * (3 * ::core::mem::size_of::<*const u8>()));
                         {
                             let KeyBinding {
-                                key: key47,
-                                control: control47,
-                                when: when47,
+                                key: key49,
+                                control: control49,
+                                when: when49,
                             } = e;
-                            let vec48 = key47;
-                            let ptr48 = vec48.as_ptr().cast::<u8>();
-                            let len48 = vec48.len();
+                            let vec50 = key49;
+                            let ptr50 = vec50.as_ptr().cast::<u8>();
+                            let len50 = vec50.len();
                             *base
                                 .add(::core::mem::size_of::<*const u8>())
-                                .cast::<usize>() = len48;
-                            *base.add(0).cast::<*mut u8>() = ptr48.cast_mut();
+                                .cast::<usize>() = len50;
+                            *base.add(0).cast::<*mut u8>() = ptr50.cast_mut();
                             *base
                                 .add(2 * ::core::mem::size_of::<*const u8>())
-                                .cast::<u8>() = (match control47 {
+                                .cast::<u8>() = (match control49 {
                                 true => 1,
                                 false => 0,
                             }) as u8;
                             *base
                                 .add(1 + 2 * ::core::mem::size_of::<*const u8>())
-                                .cast::<u8>() = (when47.clone() as i32) as u8;
+                                .cast::<u8>() = (when49.clone() as i32) as u8;
                         }
                     }
                     wit_bindgen::rt::extern_wasm! {
                         #[link(wasm_import_module = "mod-client:gui/panel@0.3.0")] unsafe
-                        extern "C" { #[link_name = "set"] fn wit_import50(arg0 : i32,
+                        extern "C" { #[link_name = "set"] fn wit_import52(arg0 : i32,
                         arg1 : * mut u8, arg2 : usize, arg3 : * mut u8, arg4 : usize,
                         arg5 : * mut u8, arg6 : usize, arg7 : i32, arg8 : i32,); }
                     }
-                    wit_import50(
+                    wit_import52(
                         layer.clone() as i32,
                         result43,
                         len43,
-                        result46,
-                        len46,
-                        result49,
-                        len49,
+                        result48,
+                        len48,
+                        result51,
+                        len51,
                         match modal0 {
                             true => 1,
                             false => 0,
@@ -7730,9 +7791,9 @@ macro_rules! __export_module_impl {
         (link_section =
         "component-type:wit-bindgen:0.64.0:mod-client:module@0.3.0:module:imports and exports"))]
         #[doc(hidden)] #[allow(clippy::octal_escapes)] pub static
-        __WIT_BINDGEN_COMPONENT_TYPE : [u8; 5990] = *
+        __WIT_BINDGEN_COMPONENT_TYPE : [u8; 6039] = *
         b"\
-\0asm\x0d\0\x01\0\0\x19\x16wit-component-encoding\x04\0\x07\xe9-\x01A\x02\x01A7\x01\
+\0asm\x0d\0\x01\0\0\x19\x16wit-component-encoding\x04\0\x07\x9a.\x01A\x02\x01A7\x01\
 B\x0b\x01ps\x01px\x01pu\x01q\x07\x07boolean\x01\x7f\0\x07integer\x01x\0\x05float\
 \x01u\0\x04text\x01s\0\x05texts\x01\0\0\x08integers\x01\x01\0\x06floats\x01\x02\0\
 \x04\0\x05value\x03\0\x03\x01k\x04\x01@\x01\x02ids\0\x05\x04\0\x03get\x01\x06\x01\
@@ -7772,7 +7833,7 @@ typing\x7f\x04\0\x09menu-info\x03\0\x06\x01k\x07\x01@\0\0\x08\x04\0\x07current\x
 \x09\x01p\x05\x01@\0\0\x0a\x04\0\x05slots\x01\x0b\x01k\x05\x01@\0\0\x0c\x04\0\x07\
 carried\x01\x0d\x03\0\x19mod-client:gui/menu@0.3.0\x05\x0b\x01B\x03\x01ks\x01@\x01\
 \x04names\0\0\x04\0\x09bound-key\x01\x01\x03\0!mod-client:gui/key-mappings@0.3.0\
-\x05\x0c\x02\x03\0\x07\x05align\x02\x03\0\x07\x09direction\x01B8\x02\x03\x02\x01\
+\x05\x0c\x02\x03\0\x07\x05align\x02\x03\0\x07\x09direction\x01B;\x02\x03\x02\x01\
 \x09\x04\0\x04rect\x03\0\0\x02\x03\x02\x01\x0d\x04\0\x05align\x03\0\x02\x02\x03\x02\
 \x01\x0e\x04\0\x09direction\x03\0\x04\x02\x03\x02\x01\x03\x04\0\x0aitem-stack\x03\
 \0\x06\x01m\x02\x0bbeside-menu\x09over-menu\x04\0\x05layer\x03\0\x08\x01ps\x01r\x06\
@@ -7791,13 +7852,14 @@ ip-op\x03\0\x20\x01r\x02\x06entitys\x04rect\x01\x04\0\x09entity-op\x03\0\"\x01r\
 \x05fieldy\x04rect\x01\x04\0\x08field-op\x03\0$\x01q\x0c\x04item\x01\x0c\0\x05cy\
 cle\x01\x11\0\x06sprite\x01\x13\0\x07texture\x01\x15\0\x04text\x01\x18\0\x04fill\
 \x01\x1a\0\x08progress\x01\x1d\0\x07tooltip\x01!\0\x06entity\x01#\0\x05field\x01\
-%\0\x05hover\x01\x1f\0\x05fluid\x01\x0e\0\x04\0\x02op\x03\0&\x01ky\x01r\x04\x02i\
-dy\x04rect\x01\x06scroll\x7f\x05hover(\x04\0\x06region\x03\0)\x01m\x03\x06always\
-\x09over-item\x05modal\x04\0\x08key-when\x03\0+\x01r\x03\x03keys\x07control\x7f\x04\
-when,\x04\0\x0bkey-binding\x03\0-\x01p'\x01p*\x01p.\x01r\x05\x03ops/\x07regions0\
-\x04keys1\x05modal\x7f\x0ahides-menu\x7f\x04\0\x07content\x03\02\x01@\x02\x05lay\
-er\x09\x07content3\x01\0\x04\0\x03set\x014\x01@\x01\x05layer\x09\x01\0\x04\0\x05\
-clear\x015\x03\0\x1amod-client:gui/panel@0.3.0\x05\x0f\x01B\x02\x01@\x01\x04text\
+%\0\x05hover\x01\x1f\0\x05fluid\x01\x0e\0\x04\0\x02op\x03\0&\x01r\x02\x04names\x05\
+orderz\x04\0\x09nav-group\x03\0(\x01ky\x01k)\x01r\x06\x02idy\x04rect\x01\x06scro\
+ll\x7f\x05hover*\x03nav+\x08nav-skip\x7f\x04\0\x06region\x03\0,\x01m\x03\x06alwa\
+ys\x09over-item\x05modal\x04\0\x08key-when\x03\0.\x01r\x03\x03keys\x07control\x7f\
+\x04when/\x04\0\x0bkey-binding\x03\00\x01p'\x01p-\x01p1\x01r\x05\x03ops2\x07regi\
+ons3\x04keys4\x05modal\x7f\x0ahides-menu\x7f\x04\0\x07content\x03\05\x01@\x02\x05\
+layer\x09\x07content6\x01\0\x04\0\x03set\x017\x01@\x01\x05layer\x09\x01\0\x04\0\x05\
+clear\x018\x03\0\x1amod-client:gui/panel@0.3.0\x05\x0f\x01B\x02\x01@\x01\x04text\
 s\x01\0\x04\0\x03set\x01\0\x03\0\x1emod-client:gui/clipboard@0.3.0\x05\x10\x01B\x0f\
 \x01p}\x01o\x03zzz\x01q\x08\x07boolean\x01\x7f\0\x06signed\x01x\0\x08unsigned\x01\
 w\0\x05float\x01u\0\x04text\x01s\0\x05bytes\x01\0\0\x04uuid\x01s\0\x03pos\x01\x01\
@@ -7889,8 +7951,8 @@ pub use __export_module_impl as export;
 )]
 #[doc(hidden)]
 #[allow(clippy::octal_escapes)]
-pub static __WIT_BINDGEN_COMPONENT_TYPE: [u8; 5941] = *b"\
-\0asm\x0d\0\x01\0\0\x19\x16wit-component-encoding\x04\0\x07\x98-\x01A\x02\x01A4\x01\
+pub static __WIT_BINDGEN_COMPONENT_TYPE: [u8; 5990] = *b"\
+\0asm\x0d\0\x01\0\0\x19\x16wit-component-encoding\x04\0\x07\xc9-\x01A\x02\x01A4\x01\
 B\x0b\x01ps\x01px\x01pu\x01q\x07\x07boolean\x01\x7f\0\x07integer\x01x\0\x05float\
 \x01u\0\x04text\x01s\0\x05texts\x01\0\0\x08integers\x01\x01\0\x06floats\x01\x02\0\
 \x04\0\x05value\x03\0\x03\x01k\x04\x01@\x01\x02ids\0\x05\x04\0\x03get\x01\x06\x01\
@@ -7930,7 +7992,7 @@ typing\x7f\x04\0\x09menu-info\x03\0\x06\x01k\x07\x01@\0\0\x08\x04\0\x07current\x
 \x09\x01p\x05\x01@\0\0\x0a\x04\0\x05slots\x01\x0b\x01k\x05\x01@\0\0\x0c\x04\0\x07\
 carried\x01\x0d\x03\0\x19mod-client:gui/menu@0.3.0\x05\x0b\x01B\x03\x01ks\x01@\x01\
 \x04names\0\0\x04\0\x09bound-key\x01\x01\x03\0!mod-client:gui/key-mappings@0.3.0\
-\x05\x0c\x02\x03\0\x07\x05align\x02\x03\0\x07\x09direction\x01B8\x02\x03\x02\x01\
+\x05\x0c\x02\x03\0\x07\x05align\x02\x03\0\x07\x09direction\x01B;\x02\x03\x02\x01\
 \x09\x04\0\x04rect\x03\0\0\x02\x03\x02\x01\x0d\x04\0\x05align\x03\0\x02\x02\x03\x02\
 \x01\x0e\x04\0\x09direction\x03\0\x04\x02\x03\x02\x01\x03\x04\0\x0aitem-stack\x03\
 \0\x06\x01m\x02\x0bbeside-menu\x09over-menu\x04\0\x05layer\x03\0\x08\x01ps\x01r\x06\
@@ -7949,13 +8011,14 @@ ip-op\x03\0\x20\x01r\x02\x06entitys\x04rect\x01\x04\0\x09entity-op\x03\0\"\x01r\
 \x05fieldy\x04rect\x01\x04\0\x08field-op\x03\0$\x01q\x0c\x04item\x01\x0c\0\x05cy\
 cle\x01\x11\0\x06sprite\x01\x13\0\x07texture\x01\x15\0\x04text\x01\x18\0\x04fill\
 \x01\x1a\0\x08progress\x01\x1d\0\x07tooltip\x01!\0\x06entity\x01#\0\x05field\x01\
-%\0\x05hover\x01\x1f\0\x05fluid\x01\x0e\0\x04\0\x02op\x03\0&\x01ky\x01r\x04\x02i\
-dy\x04rect\x01\x06scroll\x7f\x05hover(\x04\0\x06region\x03\0)\x01m\x03\x06always\
-\x09over-item\x05modal\x04\0\x08key-when\x03\0+\x01r\x03\x03keys\x07control\x7f\x04\
-when,\x04\0\x0bkey-binding\x03\0-\x01p'\x01p*\x01p.\x01r\x05\x03ops/\x07regions0\
-\x04keys1\x05modal\x7f\x0ahides-menu\x7f\x04\0\x07content\x03\02\x01@\x02\x05lay\
-er\x09\x07content3\x01\0\x04\0\x03set\x014\x01@\x01\x05layer\x09\x01\0\x04\0\x05\
-clear\x015\x03\0\x1amod-client:gui/panel@0.3.0\x05\x0f\x01B\x02\x01@\x01\x04text\
+%\0\x05hover\x01\x1f\0\x05fluid\x01\x0e\0\x04\0\x02op\x03\0&\x01r\x02\x04names\x05\
+orderz\x04\0\x09nav-group\x03\0(\x01ky\x01k)\x01r\x06\x02idy\x04rect\x01\x06scro\
+ll\x7f\x05hover*\x03nav+\x08nav-skip\x7f\x04\0\x06region\x03\0,\x01m\x03\x06alwa\
+ys\x09over-item\x05modal\x04\0\x08key-when\x03\0.\x01r\x03\x03keys\x07control\x7f\
+\x04when/\x04\0\x0bkey-binding\x03\00\x01p'\x01p-\x01p1\x01r\x05\x03ops2\x07regi\
+ons3\x04keys4\x05modal\x7f\x0ahides-menu\x7f\x04\0\x07content\x03\05\x01@\x02\x05\
+layer\x09\x07content6\x01\0\x04\0\x03set\x017\x01@\x01\x05layer\x09\x01\0\x04\0\x05\
+clear\x018\x03\0\x1amod-client:gui/panel@0.3.0\x05\x0f\x01B\x02\x01@\x01\x04text\
 s\x01\0\x04\0\x03set\x01\0\x03\0\x1emod-client:gui/clipboard@0.3.0\x05\x10\x01B\x0f\
 \x01p}\x01o\x03zzz\x01q\x08\x07boolean\x01\x7f\0\x06signed\x01x\0\x08unsigned\x01\
 w\0\x05float\x01u\0\x04text\x01s\0\x05bytes\x01\0\0\x04uuid\x01s\0\x03pos\x01\x01\
