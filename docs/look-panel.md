@@ -115,6 +115,7 @@ Each element may have `"if": "<condition>"`: it is shown only then.
 | `entity.fuse` | Ticks until primed TNT goes off. |
 | `entity.item`, `entity.item.count` | A dropped item's id and count. |
 | `entity.painting` | A painting's variant; `.title` and `.author` as texts. |
+| `entity.converting` | What a mob is turning into while it shakes, e.g. `minecraft:frostbite` for a zombie in powder snow, `minecraft:villager` for a zombie villager being cured; `.name` as a text. |
 
 A source that does not apply (no such property, a block where an entity is asked for) counts as missing: false for `if`, and an element that needs it is left out.
 
