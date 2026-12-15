@@ -231,15 +231,11 @@ pub fn register_block(id: &str, spec: &BlockSpec) -> Result<&'static Block, Regi
             id: ids.first_state,
             state_flags: spec.state_flags(),
             side_flags: if spec.collides { 255 } else { 0 },
-            instrument: NoteblockInstrument::IronXylophone,
             luminance: spec.render.luminance.min(15),
-            piston_behavior: PistonBehavior::Normal,
-            hardness: spec.hardness,
             collision_shapes: if spec.collides { FULL_CUBE } else { &[] },
             outline_shapes: FULL_CUBE,
             opacity: spec.light_opacity(),
             sound_type: 27,
-            block_entity_type: u16::MAX,
         }));
         let block: &'static Block = Box::leak(Box::new(Block {
             id: ids.block,
@@ -260,6 +256,9 @@ pub fn register_block(id: &str, spec: &BlockSpec) -> Result<&'static Block, Regi
             loot_table: spec
                 .drops
                 .then(|| &*Box::leak(format!("{namespace}:blocks/{path}").into_boxed_str())),
+            instrument: NoteblockInstrument::IronXylophone,
+            piston_behavior: PistonBehavior::Normal,
+            block_entity_type: u16::MAX,
             property_slots: &[],
         }));
         HINTS
